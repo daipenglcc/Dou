@@ -1,6 +1,6 @@
 /**
  * 微信小程序远程统一配置（一处维护，免发版热更新）
- * 修改本文件时，必须同步更新 cf-worker/worker.js 中的 MP_CONFIG
+ * Cloudflare Worker 已透传回源主站，修改本文件后无需再同步 cf-worker/worker.js
  */
 
 const MP_CONFIG = {

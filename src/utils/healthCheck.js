@@ -1,6 +1,6 @@
 const axios = require('axios')
 const PlatformProcessor = require('./platformProcessor')
-const { transporter } = require('./backup')
+const { transporter, MAIL_FROM, REPORT_EMAIL } = require('./mailer')
 const { getPool } = require('./db')
 const { EXAMPLE_LINKS } = require('./examples')
 const {
@@ -10,8 +10,6 @@ const {
 	isDirectDomain
 } = require('./directDomains')
 
-const REPORT_EMAIL = 'youhuabujianye@gmail.com'
-const MAIL_FROM = '2808707765@qq.com'
 const WORKER_PARSE_URL = process.env.HEALTH_CHECK_PARSE_URL || 'https://download.vues.cn/api/parse'
 const WX_MOCK_REFERER = 'https://servicewechat.com/wx5030420cb6d74ebf/devtools/page-frame.html'
 const WX_MOCK_UA =

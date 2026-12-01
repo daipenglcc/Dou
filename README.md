@@ -1,111 +1,58 @@
-# 🎬 Douyin Video Parser & Downloader
+# 🎬 Dou — 多平台无水印视频/图集解析下载服务
 
-一个基于 **Koa2** 的多平台视频/图集解析下载服务，支持抖音、小红书、快手、B站等主流平台。
+基于 **Koa2 + Cloudflare Worker** 的多平台视频/图集无水印解析与下载服务，支持抖音、小红书、快手、B站、今日头条，同时服务 Web 端与微信小程序（`DouMP`）。
 
-- 🔗 **解析分享链接**：提取视频或图集信息（标题、封面、作者、播放地址等）
-- 📥 **视频流式下载**：无水印视频直接下载到客户端
-- 🖼️ **图集浏览**：支持图文类型内容解析
-- 🔄 **代理下载**：转发远程文件流，解决跨域问题
+- 🔗 **多平台无水印解析**：提取视频、图集、标题、作者与统计数据
+- 🚀 **直连优先 + 自动降级代理**：Web 与小程序优先直连国内平台 CDN（零服务器流量成本），失败或防盗链自动降级走流式代理
+- ⚙️ **全配置后端化**：直连白名单、大小限制、小程序文案/平台/公告/分享图均在 `src/` 一处维护，免发版热更新
+- 📧 **每日自检与降级域名告警**：定时自检所有平台并邮件汇总，遇到未配置新 CDN 子域名自动发邮件提醒
 
 ---
 
-## 🚀 API 接口
+## 生产架构
 
-查看 [API.md](API.md) 获取详细接口文档。
+- **主站业务源站（Vercel · 香港 `hkg1`）**：`src/` 承载全部解析器、配置、数据库读写（Neon PostgreSQL）与邮件通知。
+- **边缘代理网关（Cloudflare Worker · 靠近香港 `aws:ap-east-1`）**：`cf-worker/worker.js` 仅做无 4.5MB 限制的流式代理与 `/api/parse`、`/api/examples` 边缘缓存透传。
 
-## 📦 安装与运行
+---
 
-### 1. 克隆项目
-
-```bash
-git clone https://github.com/daipenglcc/Dou.git
-cd Dou
-```
-
-### 2. 安装依赖
+## 快速运行
 
 ```bash
 npm install
+npm run dev     # 开发模式（热重载，默认端口 7777）
+npm start       # 生产模式启动
+npm run lint    # ESLint 检查与自动修复
 ```
 
-### 3. 启动服务
-
-```bash
-node app.js
-```
-
-默认运行在 `http://localhost:7777`
+详细接口说明见 [API.md](API.md)，各平台逆向解析思路见 [平台解析思路.md](平台解析思路.md)，AI 与架构开发规范见 [AGENTS.md](AGENTS.md)。
 
 ---
 
-## 🚀 构建 & 运行容器
+## 环境变量说明
+
+| 变量名 | 说明 | 默认值 |
+|--------|------|--------|
+| `POSTGRES_URL` | Neon PostgreSQL 连接串 | 未配置时跳过数据库写入 |
+| `MAX_DOWNLOAD_SIZE_MB` | 单文件下载大小上限（MB），设为 `0` 表示不限制 | `50` |
+| `MP_NOTICE` | 小程序首页顶部临时公告（为空不显示） | `""` |
+| `WX_APP_ID` / `WX_APP_SECRET` | 微信小程序登录凭据 | 内置默认值 |
+| `MAIL_USER` / `MAIL_PASS` / `REPORT_EMAIL` | QQ SMTP 发信账号、授权码与自检告警收件箱 | 内置默认值 |
+
+---
+
+## ⏰ 每日解析自检
+
+项目已配置 GitHub Actions 工作流 `.github/workflows/daily-health-check.yml`（每日北京时间 `15:00` 执行）：
+
+1. 在仓库 `Settings → Secrets and variables → Actions → Variables` 中配置 `HEALTH_CHECK_URL`（如 `https://douyin.vues.cn/api/health-check?notify=1`）；
+2. 支持在 `Actions → Daily Parser Health Check` 手动点击 `Run workflow` 立即执行一次自检并发送邮件报告。
+
+---
+
+## Docker 运行
 
 ```bash
-# 构建镜像
 docker build -t douyin-server .
-
-# 导出镜像
-docker save douyin-server > douyin-server.tar
-
-# 解压镜像
-docker load < douyin-server.tar
-
-# 运行容器并映射端口
 docker run -d -p 7777:7777 --name douyin-app douyin-server
-
-# 进入正在运行的容器
-docker exec -it douyin-app /bin/sh
 ```
-
-## ⏰ 每日解析自检（定时任务）
-
-项目内置了每日下午 `15:00`（北京时间）的多平台解析自检任务，会自动检测各平台的视频/图集解析与媒体直链可用性，并将自检日志发送到指定邮箱。
-
-### 方式一：GitHub Actions 定时触发（推荐，当前已配置）
-
-工作流文件位于 `.github/workflows/daily-health-check.yml`（默认 `0 7 * * *` UTC = 北京时间 `15:00`）。
-
-1. **配置线上触发地址**：
-   - 路径：`Settings → Secrets and variables → Actions → Variables`
-   - 点击 **`New repository variable`** 新增变量：
-     - **Name**：`HEALTH_CHECK_URL`
-     - **Value**：`https://你的线上域名/api/health-check?notify=1`（例如 `https://douyin.vues.cn/api/health-check?notify=1`）
-   - 填完点击 **`Add variable`** 保存。
-2. **手动触发测试**：
-   - 路径：`Actions → Daily Parser Health Check → Run workflow`
-   - 点击 **`Run workflow`** 即可立即执行一次自检并发送邮件报告。
-
-### 方式二：Vercel 自带 Cron Jobs
-
-在项目根目录的 `vercel.json` 中添加 `crons` 配置（Vercel 使用 UTC 时间，`0 7 * * *` 对应北京时间 `15:00`）：
-
-```json
-{
-	"crons": [
-		{
-			"path": "/api/health-check?notify=1",
-			"schedule": "0 7 * * *"
-		}
-	]
-}
-```
-
-> 注意：Vercel Hobby 免费版支持每天触发 1 次，且单次函数调用超时限制为 10 秒；如果串行检测超过 10 秒，建议改用 GitHub Actions 或 `cron-job.org` 触发自有服务器。
-
-### 方式三：第三方免费 Cron 服务（cron-job.org）
-
-无需改动仓库代码，使用 https://cron-job.org/en/ 即可：
-
-1. 注册并登录 https://cron-job.org/en/，新建一个 Cronjob；
-2. **URL** 填写：`https://你的线上域名/api/health-check?notify=1`（例如 `https://douyin.vues.cn/api/health-check?notify=1`）；
-3. **Execution schedule** 设置为每天 `15:00`（时区选择 `Asia/Shanghai`），保存即可。
-
----
-
-## 🛠️ 注意事项
-
-1. **视频下载**需要保持请求头伪装，建议使用随机 User-Agent（已在 `platformProcessor` 内部处理）。
-2. 抖音页面结构若有调整，解析逻辑可能需要更新。
-3. 默认视频会下载到项目指定目录，可根据需求修改存储路径。
-
----

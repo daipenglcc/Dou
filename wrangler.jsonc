@@ -3,6 +3,9 @@
 	"name": "dou-download-proxy",
 	"main": "cf-worker/worker.js",
 	"compatibility_date": "2025-05-01",
+	"placement": {
+		"region": "aws:ap-east-1"
+	},
 	"observability": {
 		"enabled": true
 	}

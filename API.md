@@ -1,16 +1,20 @@
-# API 接口
+# API 接口文档
+
+线上统一入口：`https://download.vues.cn`（Cloudflare Worker 边缘缓存与流式代理网关）  
+主站源站：`https://douyin.vues.cn`（Vercel 香港节点 `hkg1`）
+
+---
 
 ## POST `/api/parse` — 解析分享链接
 
-**请求参数（二选一）：**
+**请求参数（JSON 或 `x-www-form-urlencoded`）：**
 
-```json
-{ "shareLink": "https://v.douyin.com/xxxxxxx/" }
-```
-
-```json
-{ "shareText": "分享文本内容，包含链接即可 https://v.douyin.com/xxxxxxx/" }
-```
+| 参数 | 必填 | 说明 |
+|------|------|------|
+| `shareText` / `shareLink` | 二选一 | 分享文本或链接 |
+| `direct` | 否 | 传 `1` 返回原始 CDN 直链（Web / 小程序均传 `1`）；不传则自动包装为 `/api/proxyFile` |
+| `openid` | 否 | 微信/Web 用户标识，传入时异步写入 `parse_records` |
+| `nocache` | 否 | 传 `1` 跳过 Cloudflare 5 分钟边缘缓存 |
 
 **返回示例：**
 
@@ -19,18 +23,24 @@
   "success": true,
   "data": {
     "platform": "douyin",
+    "platform_name": "抖音",
+    "platform_icon": "/images/app/douyin.svg",
     "project": {
-      "project_id": "7380000000000000000",
+      "project_id": "7585327348816579877",
       "title": "视频标题",
       "desc": "",
       "type": "video",
-      "cover": "https://example.com/cover.jpg",
-      "url_list": ["https://example.com/video.mp4"]
+      "cover": "https://p26-sign.douyinpic.com/...",
+      "url_list": ["https://v3-dy-o.zjcdn.com/..."],
+      "size_list": [12164316],
+      "direct_flags": [true],
+      "preview_use_proxy": false,
+      "download_limit_msg": ""
     },
     "author": {
-      "author_id": "123456789",
-      "nickname": "用户昵称",
-      "avatar": "https://example.com/avatar.jpg"
+      "author_id": "123456",
+      "nickname": "作者昵称",
+      "avatar": "https://..."
     },
     "statistics": {
       "digg_count": 10000,
@@ -39,63 +49,52 @@
       "collect_count": 1000
     }
   },
+  "config": {
+    "maxDownloadSizeMB": 50,
+    "maxDownloadSizeBytes": 52428800,
+    "maxDownloadLimitMsg": "当前视频超过 50MB，受小程序平台规则限制，暂不支持直接下载保存。"
+  },
   "message": "解析成功",
-  "timestamp": "2025-08-19T12:00:00.000Z"
+  "timestamp": "2026-12-01T07:00:00.000Z"
 }
 ```
 
-**返回数据结构说明：**
-
-| 字段 | 类型 | 说明 |
-|------|------|------|
-| `platform` | string | 平台标识：`douyin` / `xiaohongshu` / `kuaishou` / `bilibili` |
-| `project.project_id` | string | 作品唯一 ID |
-| `project.title` | string | 作品标题 |
-| `project.desc` | string | 作品描述（部分平台为空） |
-| `project.type` | string | 内容类型：`video`（视频）/ `image`（图集） |
-| `project.cover` | string / null | 封面图地址，图集类型可能为 null |
-| `project.url_list` | string[] | 视频/图集地址列表；视频为单个元素，图集为多张图片 |
-| `author.author_id` | string | 用户 ID |
-| `author.nickname` | string | 用户昵称 |
-| `author.avatar` | string | 用户头像地址 |
-| `statistics.digg_count` | number | 点赞数 |
-| `statistics.comment_count` | number | 评论数 |
-| `statistics.share_count` | number | 分享数 |
-| `statistics.collect_count` | number | 收藏数 |
-
 ---
 
-## GET `/api/download-stream` — 流式下载视频
+## GET `/api/proxyFile` & `/api/download-stream` — 流式代理下载
 
-将视频流直接输出给客户端，前端可触发浏览器下载。
+- `/api/proxyFile`：代理转发远程媒体（支持 `Range` 分片播放与拖动），B 站域名自动补 `Referer`；
+- `/api/download-stream`：以附件下载形式输出视频流，支持 `title` 指定下载文件名。
 
-**请求参数（Query）：**
+**Query 参数：**
 
 | 参数 | 必填 | 说明 |
 |------|------|------|
-| `url` | 是 | 视频地址（来自 `project.url_list[0]`） |
-| `title` | 否 | 文件名，默认为 `video` |
-
-**示例：**
-
-```
-GET /api/download-stream?url=https://example.com/video.mp4&title=我的视频
-```
+| `url` | 是 | 远程媒体 URL（需命中 `ALLOWED_HOST_SUFFIXES`） |
+| `title` | 否 | 仅 `/api/download-stream` 使用，自定义下载文件名 |
+| `fallback` | 否 | 客户端直连失败降级时传 `1`，由服务端异步记录并按 24h 冷却发邮件提醒 |
 
 ---
 
-## GET `/api/proxyFile` — 代理下载文件
+## GET `/api/examples` — 示例链接与小程序远程配置
 
-作为中间代理转发远程文件，主要用于解决图集图片的跨域问题。
+- 可选 Query：`platform`、`type`、`nocache=1`；
+- 返回 `data`（示例数组）与 `mpConfig`（小程序远程配置：公告、文案、平台列表、教程、分享图、超时与并发数），Cloudflare 边缘缓存 60 秒。
 
-**请求参数（Query）：**
+## GET `/api/config` & `/api/direct-domains` — 查看运行配置与直连白名单
 
-| 参数 | 必填 | 说明 |
-|------|------|------|
-| `url` | 是 | 远程文件地址 |
+- `/api/config`：返回当前下载大小限制、直连域名白名单 `directDomains` 与 `mpConfig`；
+- `/api/direct-domains`：返回精确直连子域名数组及带 `https://` 前缀的 `httpsList`。
 
-**示例：**
+## GET `/api/records` & POST `/api/records` — 解析历史记录
 
-```
-GET /api/proxyFile?url=https://example.com/image.jpg
-```
+- `GET /api/records`：按时间倒序返回解析历史（每条附带 `platform_name` 与 `platform_icon`）；
+- `POST /api/records`：供 Worker 边缘缓存命中时异步上报历史记录。
+
+## GET `/api/wechat/login` — 微信小程序登录换取 openid
+
+- Query：`code`（必填）。
+
+## GET `/api/health-check` — 多平台解析与直连自检
+
+- 传 `?notify=1` 时将自检结果（含待配置降级域名清单）发送至告警邮箱。

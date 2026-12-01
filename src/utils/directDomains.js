@@ -1,10 +1,10 @@
 /**
  * 经实测支持直连下载（微信 Referer 放行 + Web CORS 放行）的官方媒体 CDN 精确子域名列表
- * 用于：
- * 1. 微信小程序 downloadFile 合法域名配置参考
- * 2. 每日自检与线上代理降级告警时识别“尚未配置的新增 CDN 子域名”
+ * 单一维护点（Cloudflare Worker 已瘦身为极简代理与透传网关，新增直连子域名只需改本文件，无需同步 Worker）：
+ * 1. /api/parse 自动据此下发 project.direct_flags 供小程序零硬编码消费
+ * 2. 每日自检与线上代理降级告警据此识别“尚未配置的新增 CDN 子域名”
  *
- * 注意：修改本文件时，必须同步更新 cf-worker/worker.js 中的 DIRECT_DOMAINS 与 ALLOWED_HOST_SUFFIXES
+ * 注意：仅在新增全新主域名后缀（ALLOWED_HOST_SUFFIXES）时，需同步更新 cf-worker/worker.js
  */
 
 // 允许代理的官方媒体 CDN 主域名后缀（与 cf-worker/worker.js 保持一致，防接口滥用）
@@ -61,6 +61,7 @@ const DIRECT_DOMAINS = [
 	'sns-webpic-qc.xhscdn.com',
 	// 快手（视频、图集与封面）
 	'txmov2.a.kwimgs.com',
+	'tymov2.a.kwimgs.com',
 	'p2.a.yximgs.com',
 	'p4.a.yximgs.com',
 	'p23.a.yximgs.com'

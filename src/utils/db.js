@@ -65,12 +65,7 @@ function getPool() {
 	return pool
 }
 
-function getDB() {
-	return pool
-}
-
 module.exports = {
 	initDB,
-	getPool,
-	getDB
+	getPool
 }
