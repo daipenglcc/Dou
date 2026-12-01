@@ -191,6 +191,45 @@ function isDirectDomain(hostname) {
 	return DIRECT_DOMAIN_SET.has((hostname || '').toLowerCase())
 }
 
+function extractHostname(url) {
+	if (!url) return ''
+	try {
+		return new URL(String(url)).hostname.toLowerCase()
+	} catch {
+		return ''
+	}
+}
+
+// 与 src/utils/directDomains.js 保持同步：由服务端统一计算直连标记 direct_flags 与超限提示 download_limit_msg
+function attachDirectFlags(videoInfo, isDirectMode = true, env = null) {
+	if (!videoInfo || !videoInfo.project || !Array.isArray(videoInfo.project.url_list)) {
+		return videoInfo
+	}
+	const platform = String(videoInfo.platform || '').toLowerCase()
+	videoInfo.project.direct_flags = videoInfo.project.url_list.map((url) => {
+		if (!isDirectMode || !url) return false
+		if (String(url).includes('/api/proxyFile?url=')) return false
+		if (platform === 'bilibili') return false
+		const host = extractHostname(url)
+		if (!host || isAlwaysProxyHost(host)) return false
+		return isDirectDomain(host)
+	})
+
+	const { maxDownloadSizeBytes, maxDownloadLimitMsg } = getDownloadConfig(env)
+	const firstSize = Array.isArray(videoInfo.project.size_list)
+		? videoInfo.project.size_list[0]
+		: 0
+	videoInfo.project.download_limit_msg =
+		videoInfo.project.type === 'video' &&
+		maxDownloadSizeBytes > 0 &&
+		typeof firstSize === 'number' &&
+		firstSize > maxDownloadSizeBytes
+			? maxDownloadLimitMsg
+			: ''
+
+	return videoInfo
+}
+
 async function resolveRedirect(url, ua = MOBILE_UA, maxHops = 3) {
 	let cur = url
 	for (let i = 0; i < maxHops; i++) {
@@ -1005,6 +1044,7 @@ export default {
 						try {
 							const parsed = JSON.parse(cachedText)
 							reportRecordAsync(parsed?.data)
+							attachDirectFlags(parsed?.data, isDirect, env)
 							parsed.config = getDownloadConfig(env)
 							cachedText = JSON.stringify(parsed)
 						} catch {
@@ -1034,23 +1074,28 @@ export default {
 						direct: isDirect ? 1 : 0
 					})
 				})
-				const fbText = await fb.text()
-				if (edgeCache && !noCache && fb.status === 200 && ctx?.waitUntil) {
+				let fbText = await fb.text()
+				if (fb.status === 200) {
 					try {
 						const parsed = JSON.parse(fbText)
 						if (parsed?.success && parsed?.data) {
-							ctx.waitUntil(
-								edgeCache.put(
-									cacheKey,
-									new Response(fbText, {
-										status: 200,
-										headers: {
-											'Content-Type': 'application/json; charset=utf-8',
-											'Cache-Control': 'public, max-age=300'
-										}
-									})
+							attachDirectFlags(parsed.data, isDirect, env)
+							parsed.config = getDownloadConfig(env)
+							fbText = JSON.stringify(parsed)
+							if (edgeCache && !noCache && ctx?.waitUntil) {
+								ctx.waitUntil(
+									edgeCache.put(
+										cacheKey,
+										new Response(fbText, {
+											status: 200,
+											headers: {
+												'Content-Type': 'application/json; charset=utf-8',
+												'Cache-Control': 'public, max-age=300'
+											}
+										})
+									)
 								)
-							)
+							}
 						}
 					} catch {
 						// ignore
@@ -1087,7 +1132,17 @@ export default {
 								})
 							})
 							if (extResp.ok) {
-								const extText = await extResp.text()
+								let extText = await extResp.text()
+								try {
+									const parsed = JSON.parse(extText)
+									if (parsed?.success && parsed?.data) {
+										attachDirectFlags(parsed.data, isDirect, env)
+										parsed.config = getDownloadConfig(env)
+										extText = JSON.stringify(parsed)
+									}
+								} catch {
+									// ignore
+								}
 								return new Response(extText, {
 									status: 200,
 									headers: {
@@ -1122,6 +1177,7 @@ export default {
 					)
 				}
 
+				attachDirectFlags(videoInfo, isDirect, env)
 				if (!isDirect) {
 					wrapUrlsWithProxy(videoInfo, `${reqUrl.origin}/api/proxyFile?url=`)
 				}
@@ -1203,16 +1259,32 @@ export default {
 				)
 			}
 
-			// 若目标域名非 B 站且未收录在 DIRECT_DOMAINS 中，异步上报主站发邮件提醒配置
+			// 若目标域名非 B 站，且未收录在 DIRECT_DOMAINS 或客户端显式标记直连降级(fallback=1)，由服务端异步发邮件提醒
 			const proxyHost = targetUrl.hostname.toLowerCase()
+			const isClientFallback = reqUrl.searchParams.get('fallback') === '1'
+			const fbPlatform = reqUrl.searchParams.get('platform') || 'unknown'
+			const fbMediaType =
+				reqUrl.searchParams.get('mediaType') ||
+				(pathname === '/api/download-stream' ? 'video' : 'unknown')
+			const fbSource = isClientFallback
+				? reqUrl.searchParams.get('source') || 'client-fallback'
+				: 'worker-proxy'
+			const fbReason =
+				reqUrl.searchParams.get('reason') ||
+				(isClientFallback
+					? `客户端直连失败自动降级 Worker ${pathname}`
+					: `请求进入 Worker ${pathname}，且该域名尚未配置在 DIRECT_DOMAINS 中`)
+			const reportCacheKey = `${proxyHost}:${isClientFallback ? 'fb' : 'miss'}`
+
 			if (
 				!isAlwaysProxyHost(proxyHost) &&
-				!isDirectDomain(proxyHost) &&
-				!WORKER_REPORTED_FALLBACK_HOSTS.has(proxyHost) &&
+				String(fbPlatform).toLowerCase() !== 'bilibili' &&
+				(isClientFallback || !isDirectDomain(proxyHost)) &&
+				!WORKER_REPORTED_FALLBACK_HOSTS.has(reportCacheKey) &&
 				ctx &&
 				typeof ctx.waitUntil === 'function'
 			) {
-				WORKER_REPORTED_FALLBACK_HOSTS.add(proxyHost)
+				WORKER_REPORTED_FALLBACK_HOSTS.add(reportCacheKey)
 				ctx.waitUntil(
 					fetch(`${FALLBACK_ORIGIN}/api/report-proxy-fallback`, {
 						method: 'POST',
@@ -1220,9 +1292,10 @@ export default {
 						body: JSON.stringify({
 							host: proxyHost,
 							url: targetUrl.toString(),
-							mediaType: pathname === '/api/download-stream' ? 'video' : 'unknown',
-							source: 'worker-proxy',
-							reason: `请求进入 Worker ${pathname}，且该域名尚未配置在 DIRECT_DOMAINS 中`
+							platform: fbPlatform,
+							mediaType: fbMediaType,
+							source: fbSource,
+							reason: fbReason
 						})
 					}).catch(() => {})
 				)

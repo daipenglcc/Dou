@@ -16,7 +16,8 @@ const {
 	extractHostname,
 	isAllowedMediaHost,
 	isAlwaysProxyHost,
-	isDirectDomain
+	isDirectDomain,
+	attachDirectFlags
 } = require('../utils/directDomains')
 
 const router = new Router()
@@ -154,8 +155,11 @@ router.post('/parse', async (ctx) => {
 		await Promise.all([sizeTask, dbTask])
 
 		// 默认包装为本地代理，解决小程序等端的跨域/白名单限制
-		// 传递 direct=1 则跳过包装，返回真实 CDN 地址（适用于 Web 端，节省服务器带宽）
-		if (String(ctx.request.body.direct) !== '1' && String(ctx.query.direct) !== '1') {
+		// 传递 direct=1 则跳过包装，返回真实 CDN 地址，并由服务端计算每条资源的直连标记 direct_flags
+		const isDirectMode =
+			String(ctx.request.body.direct) === '1' || String(ctx.query.direct) === '1'
+		attachDirectFlags(videoInfo, isDirectMode)
+		if (!isDirectMode) {
 			const proxyBase = `${ctx.origin}/api/proxyFile?url=`
 			wrapUrlsWithProxy(videoInfo, proxyBase)
 		}
@@ -189,7 +193,7 @@ router.post('/parse', async (ctx) => {
  * @returns {Stream} 视频文件流
  */
 router.get('/download-stream', async (ctx) => {
-	const { url, title } = ctx.query
+	const { url, title, fallback, platform, reason, source } = ctx.query
 	if (!url) {
 		ctx.status = 400
 		ctx.body = { success: false, error: '缺少视频 URL' }
@@ -197,18 +201,24 @@ router.get('/download-stream', async (ctx) => {
 	}
 
 	const targetHost = extractHostname(url)
+	const isClientFallback = String(fallback) === '1'
 	if (
 		targetHost &&
 		isAllowedMediaHost(targetHost) &&
-		!isAlwaysProxyHost(targetHost) &&
-		!isDirectDomain(targetHost)
+		!isAlwaysProxyHost(targetHost, platform) &&
+		(isClientFallback || !isDirectDomain(targetHost))
 	) {
 		reportProxyFallbackDomain({
 			host: targetHost,
 			url,
+			platform: platform || 'unknown',
 			mediaType: 'video',
-			source: 'origin-proxy',
-			reason: '视频下载进入源站代理流，且该域名尚未配置在 DIRECT_DOMAINS 中'
+			source: isClientFallback ? source || 'client-fallback' : 'origin-proxy',
+			reason:
+				reason ||
+				(isClientFallback
+					? '客户端直连失败自动降级代理下载'
+					: '视频下载进入源站代理流，且该域名尚未配置在 DIRECT_DOMAINS 中')
 		}).catch(() => {})
 	}
 
@@ -292,7 +302,7 @@ router.get('/download-stream', async (ctx) => {
  * @returns {Stream} 文件流或错误信息
  */
 router.get('/proxyFile', async (ctx) => {
-	const { url } = ctx.query
+	const { url, fallback, platform, mediaType, reason, source } = ctx.query
 
 	if (!url) {
 		ctx.status = 400
@@ -301,17 +311,24 @@ router.get('/proxyFile', async (ctx) => {
 	}
 
 	const targetHost = extractHostname(url)
+	const isClientFallback = String(fallback) === '1'
 	if (
 		targetHost &&
 		isAllowedMediaHost(targetHost) &&
-		!isAlwaysProxyHost(targetHost) &&
-		!isDirectDomain(targetHost)
+		!isAlwaysProxyHost(targetHost, platform) &&
+		(isClientFallback || !isDirectDomain(targetHost))
 	) {
 		reportProxyFallbackDomain({
 			host: targetHost,
 			url,
-			source: 'origin-proxy',
-			reason: '资源访问进入源站 proxyFile，且该域名尚未配置在 DIRECT_DOMAINS 中'
+			platform: platform || 'unknown',
+			mediaType: mediaType || 'unknown',
+			source: isClientFallback ? source || 'client-fallback' : 'origin-proxy',
+			reason:
+				reason ||
+				(isClientFallback
+					? '客户端直连失败自动降级 proxyFile'
+					: '资源访问进入源站 proxyFile，且该域名尚未配置在 DIRECT_DOMAINS 中')
 		}).catch(() => {})
 	}
 

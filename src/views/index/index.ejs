@@ -1966,13 +1966,6 @@
 						progress: 0,
 						statusText: ''
 					});
-					const downloadConfig = ref({
-						maxDownloadSizeMB: 50,
-						maxDownloadSizeBytes: 50 * 1024 * 1024,
-						maxDownloadLimitMsg: '当前视频超过 50MB，受小程序平台规则限制，暂不支持直接下载保存。'
-					});
-					const ALWAYS_PROXY_HOST_PATTERN = /bilivideo\.|hdslb\.com|akamaized\.net|bilibili\.com/i;
-					const reportedFallbackHosts = new Set();
 
 					const showInfoModal = (title, content, confirmText = '确定') => {
 						infoModal.value = {
@@ -2119,12 +2112,6 @@
 							const data = await res.json();
 
 							if (res.ok && data.success) {
-								if (data.config && typeof data.config === 'object') {
-									downloadConfig.value = {
-										...downloadConfig.value,
-										...data.config
-									};
-								}
 								parseResult.value = data.data;
 								// 图集初始化
 								if (data.data?.project?.url_list) {
@@ -2255,9 +2242,12 @@
 						setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
 					};
 
-					// 代理流式下载兜底
-					const triggerProxyVideoDownload = (rawUrl, title) => {
-						const downloadUrl = `${WORKER_BASE}/api/download-stream?url=${encodeURIComponent(rawUrl)}&title=${encodeURIComponent(title || 'video')}`;
+					// 代理流式下载兜底（降级时附带 fallback=1，由服务端代理层统一发邮件提醒）
+					const triggerProxyVideoDownload = (rawUrl, title, fallbackMeta = null) => {
+						let downloadUrl = `${WORKER_BASE}/api/download-stream?url=${encodeURIComponent(rawUrl)}&title=${encodeURIComponent(title || 'video')}`;
+						if (fallbackMeta && fallbackMeta.fallback) {
+							downloadUrl += `&fallback=1&source=web&platform=${encodeURIComponent(fallbackMeta.platform || '')}&reason=${encodeURIComponent(fallbackMeta.reason || '')}`;
+						}
 						const a = document.createElement('a');
 						a.href = downloadUrl;
 						a.target = '_blank';
@@ -2267,18 +2257,7 @@
 						document.body.removeChild(a);
 					};
 
-					// 与小程序保持一致：判断是否属于已知必须走代理的平台/域名（如 B 站）
-					const isAlwaysProxy = (url, platform = '') => {
-						if (String(platform).toLowerCase() === 'bilibili') return true;
-						if (!url) return false;
-						try {
-							return ALWAYS_PROXY_HOST_PATTERN.test(new URL(url).hostname);
-						} catch (e) {
-							return false;
-						}
-					};
-
-					// 与小程序保持一致：HTTPS 页面下自动将 http:// 升级为 https://，避免 Mixed Content 误触发降级
+					// HTTPS 页面下自动将 http:// 升级为 https://，避免 Mixed Content 误触发降级
 					const normalizeHttpsUrl = (url) => {
 						if (!url) return '';
 						if (window.location.protocol === 'https:') {
@@ -2293,46 +2272,6 @@
 						return ct.includes('text/html') || ct.includes('application/json');
 					};
 
-					// 静默上报降级为代理的媒体域名（便于发邮件提醒并补充白名单配置）
-					const reportProxyFallback = ({ url, platform, mediaType, reason }) => {
-						if (!url || isAlwaysProxy(url, platform)) return;
-						let host = '';
-						try {
-							host = new URL(url).hostname.toLowerCase();
-						} catch (e) {
-							return;
-						}
-						if (!host || reportedFallbackHosts.has(host)) return;
-						reportedFallbackHosts.add(host);
-
-						const payload = JSON.stringify({
-							host,
-							url,
-							platform: platform || 'unknown',
-							mediaType: mediaType || 'unknown',
-							reason: reason || 'Web端直连失败降级代理',
-							source: 'web'
-						});
-
-						const sendToWorker = () => {
-							fetch(`${WORKER_BASE}/api/report-proxy-fallback`, {
-								method: 'POST',
-								headers: { 'Content-Type': 'application/json' },
-								body: payload,
-								keepalive: true
-							}).catch(() => { });
-						};
-
-						fetch('/api/report-proxy-fallback', {
-							method: 'POST',
-							headers: { 'Content-Type': 'application/json' },
-							body: payload,
-							keepalive: true
-						}).then((res) => {
-							if (!res.ok) sendToWorker();
-						}).catch(sendToWorker);
-					};
-
 					// 下载功能（直连优先 + 实时进度提示 + 跨域/异常自动降级代理）
 					const downloadVideo = async () => {
 						if (videoDownloadState.value.downloading) {
@@ -2345,29 +2284,16 @@
 						}
 						const sizeList = parseResult.value?.project?.size_list || [];
 						const knownSize = sizeList.length > 0 && sizeList[0] > 0 ? sizeList[0] : 0;
-						const maxBytes = typeof downloadConfig.value?.maxDownloadSizeBytes === 'number'
-							? downloadConfig.value.maxDownloadSizeBytes
-							: 50 * 1024 * 1024;
-						if (maxBytes > 0 && knownSize > maxBytes) {
-							const maxMB = downloadConfig.value?.maxDownloadSizeMB || Math.round(maxBytes / (1024 * 1024));
-							showInfoModal(
-								'温馨提示',
-								downloadConfig.value?.maxDownloadLimitMsg || `当前视频超过 ${maxMB}MB，受小程序平台规则限制，暂不支持直接下载保存。`,
-								'我知道了'
-							);
+						const limitMsg = parseResult.value?.project?.download_limit_msg;
+						if (limitMsg) {
+							showInfoModal('温馨提示', limitMsg, '我知道了');
 							return;
 						}
 
 						const platform = parseResult.value?.platform || '';
 						const title = sanitizeFileName(parseResult.value?.project?.title, 'video');
 
-						// B 站强校验 Referer 防盗链，直接走代理流式下载
-						if (isAlwaysProxy(rawVideoUrl.value, platform)) {
-							showToast('B站视频正在通过代理下载...');
-							triggerProxyVideoDownload(rawVideoUrl.value, title);
-							return;
-						}
-
+						// 全平台（含 B 站，实测 no-referrer 放行且带 CORS）优先直连下载，遇到 403/CORS 自动降级代理
 						videoDownloadState.value = {
 							downloading: true,
 							progress: 0,
@@ -2424,14 +2350,12 @@
 							showToast('视频已开始保存（高速直连）');
 						} catch (err) {
 							console.warn('[Web 视频直连下载失败，自动降级代理]', err?.message || err);
-							reportProxyFallback({
-								url: rawVideoUrl.value,
-								platform,
-								mediaType: 'video',
-								reason: `Web端视频直连失败自动降级: ${err?.message || 'CORS或网络受限'}`
-							});
 							showToast('直连受限，已自动切换代理下载');
-							triggerProxyVideoDownload(rawVideoUrl.value, title);
+							triggerProxyVideoDownload(rawVideoUrl.value, title, {
+								fallback: true,
+								platform,
+								reason: `Web端视频直连失败(${err?.message || 'CORS或网络受限'})`
+							});
 						} finally {
 							videoDownloadState.value = {
 								downloading: false,
@@ -2469,26 +2393,17 @@
 								try {
 									let res;
 									const proxyUrl = `${WORKER_BASE}/api/proxyFile?url=${encodeURIComponent(img.url)}`;
-									if (isAlwaysProxy(img.url, platform)) {
-										res = await fetch(proxyUrl);
-									} else {
-										try {
-											res = await fetch(normalizeHttpsUrl(img.url), { referrerPolicy: 'no-referrer' });
-											const ct = res.headers.get('content-type') || '';
-											if (!res.ok) throw new Error(`HTTP ${res.status}`);
-											if (isInvalidMediaContentType(ct)) {
-												throw new Error(`返回非图片类型(${ct.split(';')[0]})`);
-											}
-										} catch (corsErr) {
-											// 直连触发跨域/异常时自动降级走代理并上报域名
-											reportProxyFallback({
-												url: img.url,
-												platform,
-												mediaType: 'image',
-												reason: `Web端图片直连失败自动降级: ${corsErr?.message || 'CORS或网络受限'}`
-											});
-											res = await fetch(proxyUrl);
+									try {
+										res = await fetch(normalizeHttpsUrl(img.url), { referrerPolicy: 'no-referrer' });
+										const ct = res.headers.get('content-type') || '';
+										if (!res.ok) throw new Error(`HTTP ${res.status}`);
+										if (isInvalidMediaContentType(ct)) {
+											throw new Error(`返回非图片类型(${ct.split(';')[0]})`);
 										}
+									} catch (corsErr) {
+										// 直连触发跨域/异常时自动降级走代理（附带 fallback=1，由服务端统一发邮件提醒）
+										const fallbackProxyUrl = `${proxyUrl}&fallback=1&source=web&platform=${encodeURIComponent(platform)}&mediaType=image&reason=${encodeURIComponent(`Web端图片直连失败(${corsErr?.message || 'CORS或网络受限'})`)}`;
+										res = await fetch(fallbackProxyUrl);
 									}
 
 									const finalCt = res.headers.get('content-type') || '';
