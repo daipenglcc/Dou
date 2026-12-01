@@ -37,6 +37,23 @@ async function initDB() {
 			)
 		`)
 
+		// 降级为代理的媒体域名记录表（用于 24h 冷却去重与每日自检汇总）
+		await pool.query(`
+			CREATE TABLE IF NOT EXISTS proxy_fallback_domains (
+				id SERIAL PRIMARY KEY,
+				host VARCHAR(255) NOT NULL UNIQUE,
+				platform VARCHAR(50) DEFAULT 'unknown',
+				media_type VARCHAR(20) DEFAULT 'unknown',
+				source VARCHAR(30) DEFAULT 'web',
+				reason TEXT,
+				sample_url TEXT,
+				hit_count INTEGER DEFAULT 1,
+				last_notified_at TIMESTAMP DEFAULT NULL,
+				created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+				updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+			)
+		`)
+
 		console.log('PostgreSQL database initialized (Neon)')
 	} catch (error) {
 		console.error('Failed to initialize PostgreSQL database:', error)

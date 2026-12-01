@@ -1142,6 +1142,34 @@
 			font-weight: 700;
 			cursor: pointer;
 			box-shadow: 0 6px 18px rgba(112, 42, 225, 0.25);
+			position: relative;
+			overflow: hidden;
+			user-select: none;
+			transition: opacity 0.2s, transform 0.2s;
+		}
+
+		.btn-action-download.downloading {
+			cursor: wait;
+			opacity: 0.92;
+		}
+
+		.btn-download-progress-bar {
+			position: absolute;
+			left: 0;
+			top: 0;
+			bottom: 0;
+			background: linear-gradient(90deg, rgba(255, 255, 255, 0.16) 0%, rgba(83, 221, 252, 0.38) 100%);
+			transition: width 0.15s linear;
+			pointer-events: none;
+		}
+
+		.btn-download-content {
+			position: relative;
+			z-index: 1;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			gap: 6px;
 		}
 
 		/* ── pages/records/records 样式 ── */
@@ -1798,12 +1826,19 @@
 						<span>分享</span>
 					</button>
 
-					<div v-if="parseResult.project && parseResult.project.type === 'video'" class="btn-action-download"
+					<div v-if="parseResult.project && parseResult.project.type === 'video'"
+						class="btn-action-download"
+						:class="{ downloading: videoDownloadState.downloading }"
 						@click="downloadVideo">
-						<svg class="icon-svg" width="18" height="18" viewBox="0 0 24 24">
-							<path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />
-						</svg>
-						<span>下载视频</span>
+						<div v-if="videoDownloadState.downloading && videoDownloadState.progress > 0"
+							class="btn-download-progress-bar"
+							:style="{ width: videoDownloadState.progress + '%' }"></div>
+						<span class="btn-download-content">
+							<svg class="icon-svg" width="18" height="18" viewBox="0 0 24 24">
+								<path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />
+							</svg>
+							<span>{{ videoDownloadState.downloading ? videoDownloadState.statusText : '下载视频' }}</span>
+						</span>
 					</div>
 					<div v-else class="btn-action-download" @click="downloadImages">
 						<svg class="icon-svg" width="18" height="18" viewBox="0 0 24 24">
@@ -1914,6 +1949,17 @@
 					const infoModal = ref({ visible: false, title: '', content: '', confirmText: '确定' });
 					const lightbox = ref({ visible: false, url: '' });
 					const toast = ref({ visible: false, message: '' });
+					const videoDownloadState = ref({
+						downloading: false,
+						progress: 0,
+						statusText: ''
+					});
+					const downloadConfig = ref({
+						maxDownloadSizeMB: 50,
+						maxDownloadSizeBytes: 50 * 1024 * 1024,
+						maxDownloadLimitMsg: '当前视频超过 50MB，受小程序平台规则限制，暂不支持直接下载保存。'
+					});
+					const reportedFallbackHosts = new Set();
 
 					const showInfoModal = (title, content, confirmText = '确定') => {
 						infoModal.value = {
@@ -2060,6 +2106,12 @@
 							const data = await res.json();
 
 							if (res.ok && data.success) {
+								if (data.config && typeof data.config === 'object') {
+									downloadConfig.value = {
+										...downloadConfig.value,
+										...data.config
+									};
+								}
 								parseResult.value = data.data;
 								// 图集初始化
 								if (data.data?.project?.url_list) {
@@ -2160,24 +2212,189 @@
 						};
 					};
 
-					// 下载功能
-					const downloadVideo = () => {
+					// 格式化字节数（用于直连流式下载无 Content-Length 时的实时进度提示）
+					const formatBytes = (bytes) => {
+						if (!bytes || bytes <= 0) return '0 KB';
+						if (bytes >= 1024 * 1024) {
+							return (bytes / (1024 * 1024)).toFixed(1) + 'MB';
+						}
+						return Math.max(1, Math.round(bytes / 1024)) + 'KB';
+					};
+
+					// 清理下载文件名中的非法字符
+					const sanitizeFileName = (name, fallback = 'video') => {
+						const cleaned = String(name || '')
+							.replace(/[\\/:*?"<>|\r\n]+/g, ' ')
+							.trim()
+							.slice(0, 80);
+						return cleaned || fallback;
+					};
+
+					// 触发本地 Blob 保存
+					const triggerBlobDownload = (blob, fileName) => {
+						const blobUrl = URL.createObjectURL(blob);
+						const a = document.createElement('a');
+						a.href = blobUrl;
+						a.download = fileName;
+						document.body.appendChild(a);
+						a.click();
+						document.body.removeChild(a);
+						setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+					};
+
+					// 代理流式下载兜底
+					const triggerProxyVideoDownload = (rawUrl, title) => {
+						const downloadUrl = `${WORKER_BASE}/api/download-stream?url=${encodeURIComponent(rawUrl)}&title=${encodeURIComponent(title || 'video')}`;
+						const a = document.createElement('a');
+						a.href = downloadUrl;
+						a.target = '_blank';
+						a.rel = 'noopener noreferrer';
+						document.body.appendChild(a);
+						a.click();
+						document.body.removeChild(a);
+					};
+
+					// 静默上报降级为代理的媒体域名（便于发邮件提醒并补充白名单配置）
+					const reportProxyFallback = ({ url, platform, mediaType, reason }) => {
+						if (!url || platform === 'bilibili') return;
+						let host = '';
+						try {
+							host = new URL(url).hostname.toLowerCase();
+						} catch (e) {
+							return;
+						}
+						if (!host || reportedFallbackHosts.has(host)) return;
+						reportedFallbackHosts.add(host);
+
+						const payload = JSON.stringify({
+							host,
+							url,
+							platform: platform || 'unknown',
+							mediaType: mediaType || 'unknown',
+							reason: reason || 'Web端直连失败降级代理',
+							source: 'web'
+						});
+
+						fetch('/api/report-proxy-fallback', {
+							method: 'POST',
+							headers: { 'Content-Type': 'application/json' },
+							body: payload,
+							keepalive: true
+						}).catch(() => {
+							fetch(`${WORKER_BASE}/api/report-proxy-fallback`, {
+								method: 'POST',
+								headers: { 'Content-Type': 'application/json' },
+								body: payload,
+								keepalive: true
+							}).catch(() => { });
+						});
+					};
+
+					// 下载功能（直连优先 + 实时进度提示 + 跨域/异常自动降级代理）
+					const downloadVideo = async () => {
+						if (videoDownloadState.value.downloading) {
+							showToast('视频正在下载中，请稍候');
+							return;
+						}
 						if (!rawVideoUrl.value) {
 							showToast('视频地址无效');
 							return;
 						}
 						const sizeList = parseResult.value?.project?.size_list || [];
-						if (sizeList.length > 0 && sizeList[0] > 50 * 1024 * 1024) {
+						const knownSize = sizeList.length > 0 && sizeList[0] > 0 ? sizeList[0] : 0;
+						const maxBytes = typeof downloadConfig.value?.maxDownloadSizeBytes === 'number'
+							? downloadConfig.value.maxDownloadSizeBytes
+							: 50 * 1024 * 1024;
+						if (maxBytes > 0 && knownSize > maxBytes) {
+							const maxMB = downloadConfig.value?.maxDownloadSizeMB || Math.round(maxBytes / (1024 * 1024));
 							showInfoModal(
 								'温馨提示',
-								'当前视频超过 50MB，受小程序平台规则限制，暂不支持直接下载保存。',
+								downloadConfig.value?.maxDownloadLimitMsg || `当前视频超过 ${maxMB}MB，受小程序平台规则限制，暂不支持直接下载保存。`,
 								'我知道了'
 							);
 							return;
 						}
-						const title = parseResult.value?.project?.title || 'video';
-						const downloadUrl = `${WORKER_BASE}/api/download-stream?url=${encodeURIComponent(rawVideoUrl.value)}&title=${encodeURIComponent(title)}`;
-						window.open(downloadUrl, '_blank');
+
+						const platform = parseResult.value?.platform || '';
+						const title = sanitizeFileName(parseResult.value?.project?.title, 'video');
+
+						// B 站强校验 Referer 防盗链，直接走代理流式下载
+						if (platform === 'bilibili') {
+							showToast('B站视频正在通过代理下载...');
+							triggerProxyVideoDownload(rawVideoUrl.value, title);
+							return;
+						}
+
+						videoDownloadState.value = {
+							downloading: true,
+							progress: 0,
+							statusText: '正在直连下载...'
+						};
+
+						try {
+							const res = await fetch(rawVideoUrl.value, {
+								referrerPolicy: 'no-referrer'
+							});
+							if (!res.ok) {
+								throw new Error(`HTTP ${res.status}`);
+							}
+							const contentType = res.headers.get('content-type') || '';
+							if (contentType.includes('text/html')) {
+								throw new Error('返回内容为 HTML 而非视频流');
+							}
+
+							const headerLen = parseInt(res.headers.get('content-length') || '0', 10);
+							const totalBytes = headerLen > 0 ? headerLen : knownSize;
+
+							let blob;
+							if (res.body && typeof res.body.getReader === 'function') {
+								const reader = res.body.getReader();
+								const chunks = [];
+								let receivedBytes = 0;
+
+								while (true) {
+									const { done, value } = await reader.read();
+									if (done) break;
+									if (value) {
+										chunks.push(value);
+										receivedBytes += value.byteLength;
+										if (totalBytes > 0) {
+											const pct = Math.min(99, Math.round((receivedBytes / totalBytes) * 100));
+											videoDownloadState.value.progress = pct;
+											videoDownloadState.value.statusText = `直连下载中 ${pct}%`;
+										} else {
+											videoDownloadState.value.statusText = `直连下载中 ${formatBytes(receivedBytes)}`;
+										}
+									}
+								}
+
+								videoDownloadState.value.progress = 100;
+								videoDownloadState.value.statusText = '正在保存...';
+								blob = new Blob(chunks, { type: contentType.split(';')[0] || 'video/mp4' });
+							} else {
+								videoDownloadState.value.statusText = '直连下载中...';
+								blob = await res.blob();
+							}
+
+							triggerBlobDownload(blob, `${title}.mp4`);
+							showToast('视频已开始保存（高速直连）');
+						} catch (err) {
+							console.warn('[Web 视频直连下载失败，自动降级代理]', err?.message || err);
+							reportProxyFallback({
+								url: rawVideoUrl.value,
+								platform,
+								mediaType: 'video',
+								reason: `Web端视频直连失败自动降级: ${err?.message || 'CORS或网络受限'}`
+							});
+							showToast('直连受限，已自动切换代理下载');
+							triggerProxyVideoDownload(rawVideoUrl.value, title);
+						} finally {
+							videoDownloadState.value = {
+								downloading: false,
+								progress: 0,
+								statusText: ''
+							};
+						}
 					};
 
 					const downloadImages = async () => {
@@ -2187,26 +2404,26 @@
 							return;
 						}
 
+						const platform = parseResult.value?.platform || '';
 						showToast(`开始下载 ${selected.length} 张图片...`);
 						for (const img of selected) {
 							try {
 								let res;
 								try {
-									res = await fetch(img.url);
-									if (!res.ok) throw new Error('direct fetch failed');
+									res = await fetch(img.url, { referrerPolicy: 'no-referrer' });
+									if (!res.ok) throw new Error(`direct fetch HTTP ${res.status}`);
 								} catch (corsErr) {
-									// 直连触发跨域限制时自动降级走 Cloudflare 代理
+									// 直连触发跨域限制时自动降级走 Cloudflare 代理并上报域名
+									reportProxyFallback({
+										url: img.url,
+										platform,
+										mediaType: 'image',
+										reason: `Web端图片直连失败自动降级: ${corsErr?.message || 'CORS或网络受限'}`
+									});
 									res = await fetch(`${WORKER_BASE}/api/proxyFile?url=${encodeURIComponent(img.url)}`);
 								}
 								const blob = await res.blob();
-								const blobUrl = URL.createObjectURL(blob);
-								const a = document.createElement('a');
-								a.href = blobUrl;
-								a.download = `image_${img.id}.jpg`;
-								document.body.appendChild(a);
-								a.click();
-								document.body.removeChild(a);
-								URL.revokeObjectURL(blobUrl);
+								triggerBlobDownload(blob, `image_${img.id}.jpg`);
 								// 加点延时防止浏览器拦截过多并发下载
 								await new Promise(r => setTimeout(r, 300));
 							} catch (e) {
@@ -2328,6 +2545,7 @@
 						infoModal,
 						lightbox,
 						toast,
+						videoDownloadState,
 						svgLogos,
 						exampleGroups,
 						videoProxySrc,

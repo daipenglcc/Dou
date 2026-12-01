@@ -58,6 +58,75 @@ const ALLOWED_HOST_SUFFIXES = [
 	'szbdyd.com'
 ]
 
+// 已知强防盗链（Referer 校验）必然走代理的域名特征
+const ALWAYS_PROXY_HOST_PATTERN = /bilivideo\.|hdslb\.com|akamaized\.net|bilibili\.com/i
+
+// 与 src/utils/directDomains.js 保持同步：经实测支持直连的精确 CDN 子域名白名单
+const DIRECT_DOMAINS = [
+	'v3-dy-o.zjcdn.com',
+	'v11-default.365yg.com',
+	'v26-default.365yg.com',
+	'p3-pc-sign.douyinpic.com',
+	'p9-pc-sign.douyinpic.com',
+	'p26-sign.douyinpic.com',
+	'p9-sign.douyinpic.com',
+	'sns-video-v6.xhscdn.com',
+	'sns-webpic-qc.xhscdn.com',
+	'txmov2.a.kwimgs.com',
+	'p2.a.yximgs.com',
+	'p4.a.yximgs.com',
+	'p23.a.yximgs.com'
+]
+
+const DIRECT_DOMAIN_SET = new Set(DIRECT_DOMAINS.map((d) => d.toLowerCase()))
+const WORKER_REPORTED_FALLBACK_HOSTS = new Set()
+
+// 与 src/utils/directDomains.js 保持同步：单文件下载大小限制（MB，支持环境变量 MAX_DOWNLOAD_SIZE_MB 覆盖，0 表示不限制）
+const DEFAULT_MAX_DOWNLOAD_SIZE_MB = 50
+
+function getDownloadConfig(env) {
+	let maxMB = DEFAULT_MAX_DOWNLOAD_SIZE_MB
+	const envVal = env?.MAX_DOWNLOAD_SIZE_MB
+	if (envVal !== undefined && envVal !== '') {
+		const parsed = Number(envVal)
+		if (!Number.isNaN(parsed) && parsed >= 0) {
+			maxMB = parsed
+		}
+	}
+	const maxBytes = maxMB > 0 ? Math.round(maxMB * 1024 * 1024) : 0
+	const limitMsg =
+		maxMB > 0 ? `当前视频超过 ${maxMB}MB，受小程序平台规则限制，暂不支持直接下载保存。` : ''
+	return {
+		maxDownloadSizeMB: maxMB,
+		maxDownloadSizeBytes: maxBytes,
+		maxDownloadLimitMsg: limitMsg
+	}
+}
+
+// 与 src/utils/directDomains.js 保持同步：单文件下载大小限制（MB，支持环境变量 MAX_DOWNLOAD_SIZE_MB 覆盖，0 表示不限制）
+const DEFAULT_MAX_DOWNLOAD_SIZE_MB = 50
+
+function getDownloadConfig(env) {
+	let maxMB = DEFAULT_MAX_DOWNLOAD_SIZE_MB
+	const envVal = env?.MAX_DOWNLOAD_SIZE_MB
+	if (envVal !== undefined && envVal !== '') {
+		const parsed = Number(envVal)
+		if (!Number.isNaN(parsed) && parsed >= 0) {
+			maxMB = parsed
+		}
+	}
+	const maxBytes = maxMB > 0 ? Math.round(maxMB * 1024 * 1024) : 0
+	const limitMsg =
+		maxMB > 0
+			? `当前视频超过 ${maxMB}MB，受小程序平台规则限制，暂不支持直接下载保存。`
+			: ''
+	return {
+		maxDownloadSizeMB: maxMB,
+		maxDownloadSizeBytes: maxBytes,
+		maxDownloadLimitMsg: limitMsg
+	}
+}
+
 const EXAMPLE_LINKS = [
 	{
 		platform: 'douyin',
@@ -136,6 +205,14 @@ function jsonResponse(data, status = 200) {
 function isAllowedHost(hostname) {
 	const h = (hostname || '').toLowerCase()
 	return ALLOWED_HOST_SUFFIXES.some((s) => h === s || h.endsWith('.' + s))
+}
+
+function isAlwaysProxyHost(hostname) {
+	return ALWAYS_PROXY_HOST_PATTERN.test((hostname || '').toLowerCase())
+}
+
+function isDirectDomain(hostname) {
+	return DIRECT_DOMAIN_SET.has((hostname || '').toLowerCase())
 }
 
 async function resolveRedirect(url, ua = MOBILE_UA, maxHops = 3) {
@@ -835,6 +912,49 @@ export default {
 			return jsonResponse({ success: true, data: list })
 		}
 
+		// 2.0 客户端动态配置（下载大小限制 + 直连白名单）
+		if (pathname === '/api/config') {
+			return jsonResponse({
+				success: true,
+				data: {
+					...getDownloadConfig(env),
+					directDomains: DIRECT_DOMAINS
+				}
+			})
+		}
+
+		// 2.1 获取已验证的直连域名白名单与下载配置
+		if (pathname === '/api/direct-domains') {
+			return jsonResponse({
+				success: true,
+				data: DIRECT_DOMAINS,
+				httpsList: DIRECT_DOMAINS.map((h) => `https://${h}`),
+				config: getDownloadConfig(env)
+			})
+		}
+
+		// 2.2 转发降级代理域名上报到主站（用于落库与 24h 冷却邮件提醒）
+		if (pathname === '/api/report-proxy-fallback' && request.method === 'POST') {
+			try {
+				const rawBody = await request.text()
+				const fb = await fetch(`${FALLBACK_ORIGIN}/api/report-proxy-fallback`, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: rawBody
+				})
+				const fbText = await fb.text()
+				return new Response(fbText, {
+					status: fb.status,
+					headers: {
+						'Content-Type': 'application/json; charset=utf-8',
+						...CORS_HEADERS
+					}
+				})
+			} catch (e) {
+				return jsonResponse({ success: false, error: e.message || '上报失败' }, 502)
+			}
+		}
+
 		// 3. 解析接口
 		if (pathname === '/api/parse' && request.method === 'POST') {
 			let body = {}
@@ -905,10 +1025,12 @@ export default {
 				try {
 					const cached = await edgeCache.match(cacheKey)
 					if (cached) {
-						const cachedText = await cached.text()
+						let cachedText = await cached.text()
 						try {
 							const parsed = JSON.parse(cachedText)
 							reportRecordAsync(parsed?.data)
+							parsed.config = getDownloadConfig(env)
+							cachedText = JSON.stringify(parsed)
 						} catch {
 							// ignore
 						}
@@ -1033,6 +1155,7 @@ export default {
 				const payloadText = JSON.stringify({
 					success: true,
 					data: videoInfo,
+					config: getDownloadConfig(env),
 					message: '解析成功',
 					timestamp: new Date().toISOString()
 				})
@@ -1104,6 +1227,31 @@ export default {
 				)
 			}
 
+			// 若目标域名非 B 站且未收录在 DIRECT_DOMAINS 中，异步上报主站发邮件提醒配置
+			const proxyHost = targetUrl.hostname.toLowerCase()
+			if (
+				!isAlwaysProxyHost(proxyHost) &&
+				!isDirectDomain(proxyHost) &&
+				!WORKER_REPORTED_FALLBACK_HOSTS.has(proxyHost) &&
+				ctx &&
+				typeof ctx.waitUntil === 'function'
+			) {
+				WORKER_REPORTED_FALLBACK_HOSTS.add(proxyHost)
+				ctx.waitUntil(
+					fetch(`${FALLBACK_ORIGIN}/api/report-proxy-fallback`, {
+						method: 'POST',
+						headers: { 'Content-Type': 'application/json' },
+						body: JSON.stringify({
+							host: proxyHost,
+							url: targetUrl.toString(),
+							mediaType: pathname === '/api/download-stream' ? 'video' : 'unknown',
+							source: 'worker-proxy',
+							reason: `请求进入 Worker ${pathname}，且该域名尚未配置在 DIRECT_DOMAINS 中`
+						})
+					}).catch(() => {})
+				)
+			}
+
 			const headers = new Headers({ 'User-Agent': DESKTOP_UA })
 			const range = request.headers.get('Range')
 			if (range && pathname === '/api/proxyFile') headers.set('Range', range)
@@ -1117,6 +1265,23 @@ export default {
 					{ success: false, error: `远程资源不可访问 (HTTP ${upstream.status})` },
 					400
 				)
+			}
+
+			// 非分片完整下载时执行统一大小限制校验（与源站 video.js 保持同步）
+			const { maxDownloadSizeBytes, maxDownloadLimitMsg } = getDownloadConfig(env)
+			const upstreamLen = parseInt(upstream.headers.get('content-length') || '0', 10)
+			if (
+				maxDownloadSizeBytes > 0 &&
+				upstream.status !== 206 &&
+				!range &&
+				upstreamLen > maxDownloadSizeBytes
+			) {
+				try {
+					upstream.body?.cancel?.()
+				} catch {
+					// ignore
+				}
+				return jsonResponse({ success: false, error: maxDownloadLimitMsg }, 400)
 			}
 
 			const respHeaders = new Headers(upstream.headers)

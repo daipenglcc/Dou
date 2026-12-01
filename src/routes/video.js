@@ -4,17 +4,26 @@ const PlatformProcessor = require('../utils/platformProcessor')
 const path = require('path')
 const { getPool, getDB } = require('../utils/db')
 const { backup } = require('../utils/backup')
-const { runHealthCheck, runHealthCheckAndNotify } = require('../utils/healthCheck')
+const {
+	runHealthCheck,
+	runHealthCheckAndNotify,
+	reportProxyFallbackDomain
+} = require('../utils/healthCheck')
 const { EXAMPLE_LINKS } = require('../utils/examples')
+const {
+	DIRECT_DOMAINS,
+	getDownloadConfig,
+	extractHostname,
+	isAllowedMediaHost,
+	isAlwaysProxyHost,
+	isDirectDomain
+} = require('../utils/directDomains')
 
 const router = new Router()
 
 // 微信小程序配置
 const WX_APP_ID = 'wx5030420cb6d74ebf'
 const WX_APP_SECRET = 'f01fd311245f8c13f1c065c95ad19528'
-
-// 单文件最大下载限制：50MB (52,428,800 字节)
-const MAX_FILE_SIZE = 50 * 1024 * 1024
 
 /**
  * 将 URL 包装为代理地址
@@ -154,6 +163,7 @@ router.post('/parse', async (ctx) => {
 		ctx.body = {
 			success: true,
 			data: videoInfo,
+			config: getDownloadConfig(),
 			message: '解析成功',
 			timestamp: new Date().toISOString()
 		}
@@ -186,6 +196,22 @@ router.get('/download-stream', async (ctx) => {
 		return
 	}
 
+	const targetHost = extractHostname(url)
+	if (
+		targetHost &&
+		isAllowedMediaHost(targetHost) &&
+		!isAlwaysProxyHost(targetHost) &&
+		!isDirectDomain(targetHost)
+	) {
+		reportProxyFallbackDomain({
+			host: targetHost,
+			url,
+			mediaType: 'video',
+			source: 'origin-proxy',
+			reason: '视频下载进入源站代理流，且该域名尚未配置在 DIRECT_DOMAINS 中'
+		}).catch(() => {})
+	}
+
 	try {
 		const reqHeaders = {
 			'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
@@ -199,13 +225,18 @@ router.get('/download-stream', async (ctx) => {
 			timeout: 15 * 1000
 		})
 
+		const { maxDownloadSizeBytes, maxDownloadLimitMsg } = getDownloadConfig()
 		const contentLength = response.headers['content-length']
-		if (contentLength && parseInt(contentLength, 10) > MAX_FILE_SIZE) {
+		if (
+			maxDownloadSizeBytes > 0 &&
+			contentLength &&
+			parseInt(contentLength, 10) > maxDownloadSizeBytes
+		) {
 			response.data.destroy()
 			ctx.status = 400
 			ctx.body = {
 				success: false,
-				error: '当前视频超过 50MB，受小程序平台规则限制，暂不支持直接下载保存。'
+				error: maxDownloadLimitMsg
 			}
 			return
 		}
@@ -215,11 +246,9 @@ router.get('/download-stream', async (ctx) => {
 		const sizeLimitTransform = new Transform({
 			transform(chunk, encoding, callback) {
 				downloadedBytes += chunk.length
-				if (downloadedBytes > MAX_FILE_SIZE) {
+				if (maxDownloadSizeBytes > 0 && downloadedBytes > maxDownloadSizeBytes) {
 					response.data.destroy()
-					callback(
-						new Error('当前视频超过 50MB，受小程序平台规则限制，暂不支持直接下载保存。')
-					)
+					callback(new Error(maxDownloadLimitMsg))
 					return
 				}
 				callback(null, chunk)
@@ -244,7 +273,9 @@ router.get('/download-stream', async (ctx) => {
 		ctx.status = 400
 		ctx.body = {
 			success: false,
-			error: error.message.includes('50MB') ? error.message : '下载失败，远程资源无法访问'
+			error: error.message.includes('暂不支持直接下载保存')
+				? error.message
+				: '下载失败，远程资源无法访问'
 		}
 	}
 })
@@ -269,6 +300,21 @@ router.get('/proxyFile', async (ctx) => {
 		return
 	}
 
+	const targetHost = extractHostname(url)
+	if (
+		targetHost &&
+		isAllowedMediaHost(targetHost) &&
+		!isAlwaysProxyHost(targetHost) &&
+		!isDirectDomain(targetHost)
+	) {
+		reportProxyFallbackDomain({
+			host: targetHost,
+			url,
+			source: 'origin-proxy',
+			reason: '资源访问进入源站 proxyFile，且该域名尚未配置在 DIRECT_DOMAINS 中'
+		}).catch(() => {})
+	}
+
 	try {
 		const reqHeaders = {
 			'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
@@ -290,13 +336,18 @@ router.get('/proxyFile', async (ctx) => {
 			validateStatus: (status) => status >= 200 && status < 400
 		})
 
+		const { maxDownloadSizeBytes, maxDownloadLimitMsg } = getDownloadConfig()
 		const contentLength = response.headers['content-length']
-		if (contentLength && parseInt(contentLength, 10) > MAX_FILE_SIZE) {
+		if (
+			maxDownloadSizeBytes > 0 &&
+			contentLength &&
+			parseInt(contentLength, 10) > maxDownloadSizeBytes
+		) {
 			response.data.destroy()
 			ctx.status = 400
 			ctx.body = {
 				success: false,
-				error: '当前视频超过 50MB，受小程序平台规则限制，暂不支持直接下载保存。'
+				error: maxDownloadLimitMsg
 			}
 			return
 		}
@@ -306,11 +357,9 @@ router.get('/proxyFile', async (ctx) => {
 		const sizeLimitTransform = new Transform({
 			transform(chunk, encoding, callback) {
 				downloadedBytes += chunk.length
-				if (downloadedBytes > MAX_FILE_SIZE) {
+				if (maxDownloadSizeBytes > 0 && downloadedBytes > maxDownloadSizeBytes) {
 					response.data.destroy()
-					callback(
-						new Error('当前视频超过 50MB，受小程序平台规则限制，暂不支持直接下载保存。')
-					)
+					callback(new Error(maxDownloadLimitMsg))
 					return
 				}
 				callback(null, chunk)
@@ -347,7 +396,7 @@ router.get('/proxyFile', async (ctx) => {
 		ctx.status = 400
 		ctx.body = {
 			success: false,
-			error: error.message.includes('50MB') ? error.message : '代理下载失败'
+			error: error.message.includes('暂不支持直接下载保存') ? error.message : '代理下载失败'
 		}
 	}
 })
@@ -625,6 +674,56 @@ router.get('/examples', (ctx) => {
 	ctx.body = {
 		success: true,
 		data: list
+	}
+})
+
+// 获取客户端动态配置（包含下载大小限制与直连域名白名单）
+router.get('/config', (ctx) => {
+	ctx.body = {
+		success: true,
+		data: {
+			...getDownloadConfig(),
+			directDomains: DIRECT_DOMAINS
+		}
+	}
+})
+
+// 获取已验证支持直连下载的精确 CDN 子域名白名单与下载配置（供小程序与运维配置参考）
+router.get('/direct-domains', (ctx) => {
+	ctx.body = {
+		success: true,
+		data: DIRECT_DOMAINS,
+		httpsList: DIRECT_DOMAINS.map((h) => `https://${h}`),
+		config: getDownloadConfig()
+	}
+})
+
+// 上报降级为代理的媒体域名（记录并按 24h 冷却发邮件通知配置）
+router.post('/report-proxy-fallback', async (ctx) => {
+	const { host, url, platform, mediaType, reason, source } = ctx.request.body || {}
+	if (!host && !url) {
+		ctx.status = 400
+		ctx.body = { success: false, error: '缺少 host 或 url 参数' }
+		return
+	}
+
+	try {
+		const result = await reportProxyFallbackDomain({
+			host,
+			url,
+			platform,
+			mediaType,
+			reason,
+			source
+		})
+		ctx.body = {
+			success: true,
+			data: result
+		}
+	} catch (e) {
+		console.error('Report proxy fallback error:', e.message)
+		ctx.status = 500
+		ctx.body = { success: false, error: '降级域名上报失败' }
 	}
 })
 

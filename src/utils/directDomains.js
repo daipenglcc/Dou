@@ -1,0 +1,134 @@
+/**
+ * 经实测支持直连下载（微信 Referer 放行 + Web CORS 放行）的官方媒体 CDN 精确子域名列表
+ * 用于：
+ * 1. 微信小程序 downloadFile 合法域名配置参考
+ * 2. 每日自检与线上代理降级告警时识别“尚未配置的新增 CDN 子域名”
+ *
+ * 注意：修改本文件时，必须同步更新 cf-worker/worker.js 中的 DIRECT_DOMAINS 与 ALLOWED_HOST_SUFFIXES
+ */
+
+// 允许代理的官方媒体 CDN 主域名后缀（与 cf-worker/worker.js 保持一致，防接口滥用）
+const ALLOWED_HOST_SUFFIXES = [
+	'douyinpic.com',
+	'douyinvod.com',
+	'douyin.com',
+	'iesdouyin.com',
+	'365yg.com',
+	'bytedance.com',
+	'bytecdn.com',
+	'bytetos.com',
+	'snssdk.com',
+	'amemv.com',
+	'zjcdn.com',
+	'toutiaoimg.com',
+	'toutiaovod.com',
+	'toutiaostatic.com',
+	'toutiao.com',
+	'ixigua.com',
+	'xhscdn.com',
+	'xiaohongshu.com',
+	'rednotecdn.com',
+	'rednote.com',
+	'yximgs.com',
+	'kuaishou.com',
+	'kwimgs.com',
+	'kwaicdn.com',
+	'chenzhongtech.com',
+	'bilivideo.com',
+	'bilivideo.cn',
+	'hdslb.com',
+	'bilibili.com',
+	'akamaized.net',
+	'szbdyd.com'
+]
+
+// 已知因强防盗链（Referer 校验）必然需要走代理的域名特征（如 B 站）
+const ALWAYS_PROXY_HOST_PATTERN = /bilivideo\.|hdslb\.com|akamaized\.net|bilibili\.com/i
+
+// 基于现有各平台示例链接（国内外节点双端实测）提取的精确直连子域名清单
+const DIRECT_DOMAINS = [
+	// 抖音 / 今日头条（视频）
+	'v3-dy-o.zjcdn.com',
+	'v11-default.365yg.com',
+	'v26-default.365yg.com',
+	// 抖音 / 今日头条（图集与封面）
+	'p3-pc-sign.douyinpic.com',
+	'p9-pc-sign.douyinpic.com',
+	'p26-sign.douyinpic.com',
+	'p9-sign.douyinpic.com',
+	// 小红书（视频、图集与封面）
+	'sns-video-v6.xhscdn.com',
+	'sns-webpic-qc.xhscdn.com',
+	// 快手（视频、图集与封面）
+	'txmov2.a.kwimgs.com',
+	'p2.a.yximgs.com',
+	'p4.a.yximgs.com',
+	'p23.a.yximgs.com'
+]
+
+const DIRECT_DOMAIN_SET = new Set(DIRECT_DOMAINS.map((d) => d.toLowerCase()))
+
+// 单文件下载大小限制配置（单位：MB；支持通过环境变量 MAX_DOWNLOAD_SIZE_MB 覆盖，设为 0 表示不限制）
+const DEFAULT_MAX_DOWNLOAD_SIZE_MB = 50
+
+function getDownloadConfig() {
+	let maxMB = DEFAULT_MAX_DOWNLOAD_SIZE_MB
+	const envVal = process.env.MAX_DOWNLOAD_SIZE_MB
+	if (envVal !== undefined && envVal !== '') {
+		const parsed = Number(envVal)
+		if (!Number.isNaN(parsed) && parsed >= 0) {
+			maxMB = parsed
+		}
+	}
+	const maxBytes = maxMB > 0 ? Math.round(maxMB * 1024 * 1024) : 0
+	const limitMsg =
+		maxMB > 0 ? `当前视频超过 ${maxMB}MB，受小程序平台规则限制，暂不支持直接下载保存。` : ''
+	return {
+		maxDownloadSizeMB: maxMB,
+		maxDownloadSizeBytes: maxBytes,
+		maxDownloadLimitMsg: limitMsg
+	}
+}
+
+function extractHostname(urlOrHost) {
+	if (!urlOrHost) return ''
+	const raw = String(urlOrHost).trim()
+	if (!raw) return ''
+	try {
+		if (/^https?:\/\//i.test(raw)) {
+			return new URL(raw).hostname.toLowerCase()
+		}
+		return new URL(`https://${raw}`).hostname.toLowerCase()
+	} catch {
+		return ''
+	}
+}
+
+function isAllowedMediaHost(hostname) {
+	const h = extractHostname(hostname)
+	if (!h) return false
+	return ALLOWED_HOST_SUFFIXES.some((s) => h === s || h.endsWith(`.${s}`))
+}
+
+function isAlwaysProxyHost(urlOrHost, platform = '') {
+	if (String(platform).toLowerCase() === 'bilibili') return true
+	const h = extractHostname(urlOrHost)
+	return Boolean(h && ALWAYS_PROXY_HOST_PATTERN.test(h))
+}
+
+function isDirectDomain(urlOrHost) {
+	const h = extractHostname(urlOrHost)
+	return Boolean(h && DIRECT_DOMAIN_SET.has(h))
+}
+
+module.exports = {
+	ALLOWED_HOST_SUFFIXES,
+	ALWAYS_PROXY_HOST_PATTERN,
+	DIRECT_DOMAINS,
+	DEFAULT_MAX_DOWNLOAD_SIZE_MB,
+	getDownloadConfig,
+	extractHostname,
+	isAllowedMediaHost,
+	isAlwaysProxyHost,
+	isDirectDomain
+}
