@@ -121,10 +121,14 @@ function isDirectDomain(urlOrHost) {
 	return Boolean(h && DIRECT_DOMAIN_SET.has(h))
 }
 
+const { getPlatformMeta } = require('./mpConfig')
+
 /**
  * 为解析结果计算并挂载下载元信息（供客户端零硬编码消费）：
  * - project.direct_flags: url_list 每一项是否支持小程序直连
+ * - project.preview_use_proxy: 视频预览是否需要走代理（避免前端写死平台判断）
  * - project.download_limit_msg: 视频超过后端大小限制时的提示文案（未超限或设为 0 时为空字符串）
+ * - platform_name / platform_icon: 平台中文名与图标，新增平台免发版
  * @param {Object} videoInfo - 解析结果对象
  * @param {boolean} isDirectMode - 本次请求是否为 direct=1 原始直链模式
  */
@@ -133,12 +137,22 @@ function attachDirectFlags(videoInfo, isDirectMode = true) {
 		return videoInfo
 	}
 	const platform = videoInfo.platform || ''
+	const platformMeta = getPlatformMeta(platform)
+	videoInfo.platform_name = videoInfo.platform_name || platformMeta.name
+	videoInfo.platform_icon = videoInfo.platform_icon || platformMeta.icon
+
 	videoInfo.project.direct_flags = videoInfo.project.url_list.map((url) => {
 		if (!isDirectMode || !url) return false
 		if (String(url).includes('/api/proxyFile?url=')) return false
 		if (isAlwaysProxyHost(url, platform)) return false
 		return isDirectDomain(url)
 	})
+
+	const firstUrl = videoInfo.project.url_list[0] || ''
+	videoInfo.project.preview_use_proxy =
+		videoInfo.project.type === 'video' &&
+		isDirectMode &&
+		Boolean(firstUrl && isAlwaysProxyHost(firstUrl, platform))
 
 	const { maxDownloadSizeBytes, maxDownloadLimitMsg } = getDownloadConfig()
 	const firstSize = Array.isArray(videoInfo.project.size_list)

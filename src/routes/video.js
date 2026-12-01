@@ -10,6 +10,7 @@ const {
 	reportProxyFallbackDomain
 } = require('../utils/healthCheck')
 const { EXAMPLE_LINKS } = require('../utils/examples')
+const { getMpConfig, getPlatformMeta } = require('../utils/mpConfig')
 const {
 	DIRECT_DOMAINS,
 	getDownloadConfig,
@@ -489,7 +490,14 @@ router.get('/records', async (ctx) => {
 		}
 
 		const result = await pool.query('SELECT * FROM parse_records ORDER BY created_at DESC')
-		const rows = result.rows
+		const rows = (result.rows || []).map((row) => {
+			const meta = getPlatformMeta(row.platform)
+			return {
+				...row,
+				platform_name: meta.name,
+				platform_icon: meta.icon
+			}
+		})
 
 		// let rows
 		// if (openid === 'obb9c16_q4N-aZ1mHu26hfvEp3Pk') {
@@ -678,7 +686,7 @@ router.post('/db/backup', async (ctx) => {
 	}
 })
 
-// 获取各平台示例分享链接（支持按 platform / type 筛选）
+// 获取各平台示例分享链接与小程序远程配置（支持按 platform / type 筛选，首页单次请求同时拿回）
 router.get('/examples', (ctx) => {
 	const { platform, type } = ctx.query
 	let list = EXAMPLE_LINKS
@@ -690,17 +698,19 @@ router.get('/examples', (ctx) => {
 	}
 	ctx.body = {
 		success: true,
-		data: list
+		data: list,
+		mpConfig: getMpConfig()
 	}
 })
 
-// 获取客户端动态配置（包含下载大小限制与直连域名白名单）
+// 获取客户端动态配置（包含下载大小限制、直连域名白名单与小程序远程配置）
 router.get('/config', (ctx) => {
 	ctx.body = {
 		success: true,
 		data: {
 			...getDownloadConfig(),
-			directDomains: DIRECT_DOMAINS
+			directDomains: DIRECT_DOMAINS,
+			mpConfig: getMpConfig()
 		}
 	}
 })

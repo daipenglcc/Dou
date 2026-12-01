@@ -103,6 +103,57 @@ function getDownloadConfig(env) {
 	}
 }
 
+// 与 src/utils/mpConfig.js 保持同步：微信小程序远程统一配置（支持环境变量 MP_NOTICE 热更新公告）
+const MP_CONFIG = {
+	notice: '',
+	subtitle: '无水印下载 · 永久免费使用',
+	inputPlaceholder: '请粘贴抖音、快手、小红书、B站、今日头条的分享内容或链接',
+	multiPlatformDesc: '支持解析抖音、快手、小红书、B站、今日头条分享链接',
+	platforms: [
+		{ key: 'douyin', name: '抖音', icon: '/images/app/douyin.svg' },
+		{ key: 'kuaishou', name: '快手', icon: '/images/app/kuaishou.svg' },
+		{ key: 'xiaohongshu', name: '小红书', icon: '/images/app/xiaohongshu.svg' },
+		{ key: 'bilibili', name: 'B站', icon: '/images/app/bilibili.svg' },
+		{ key: 'toutiao', name: '今日头条', icon: '/images/app/toutiao.svg' }
+	],
+	tutorialSteps: [
+		'打开抖音、快手、小红书、B站或今日头条，找到想要的视频或图文',
+		'点击分享按钮，选择「复制链接」或「复制分享内容」',
+		'返回小程序，粘贴链接并点击解析',
+		'视频点击「下载视频」保存到相册，图片可批量选择下载'
+	],
+	dialogTitle: '工具说明',
+	dialogSections: [
+		'支持解析抖音、快手、小红书、B站、今日头条等平台的视频/图文链接，无水印下载。',
+		'本工具永久免费使用，无任何隐藏收费，也不提供付费解锁功能。如遇索要费用的行为，请勿相信。',
+		'我们仅将您粘贴的链接发送至解析服务器获取下载地址，不会收集、存储您的任何个人信息。解析服务器不保留任何请求日志。',
+		'如有问题或建议，请联系 youhuabujianye@gmail.com'
+	],
+	share: {
+		title: '快速解析视频，支持无水印下载',
+		imageUrl: 'https://daipeng2020.oss-cn-beijing.aliyuncs.com/douyin/share2.png'
+	},
+	parseTimeoutMs: 15000,
+	imageConcurrency: 3
+}
+
+function getMpConfig(env) {
+	const envNotice = typeof env?.MP_NOTICE === 'string' ? env.MP_NOTICE.trim() : ''
+	return {
+		...MP_CONFIG,
+		notice: envNotice || MP_CONFIG.notice
+	}
+}
+
+function getPlatformMeta(platform) {
+	const key = String(platform || '').toLowerCase()
+	const matched = MP_CONFIG.platforms.find((p) => p.key === key)
+	if (matched) {
+		return { name: matched.name, icon: matched.icon }
+	}
+	return { name: '其他', icon: key ? `/images/app/${key}.svg` : '' }
+}
+
 const EXAMPLE_LINKS = [
 	{
 		platform: 'douyin',
@@ -200,12 +251,16 @@ function extractHostname(url) {
 	}
 }
 
-// 与 src/utils/directDomains.js 保持同步：由服务端统一计算直连标记 direct_flags 与超限提示 download_limit_msg
+// 与 src/utils/directDomains.js 保持同步：由服务端统一计算直连标记、预览代理标记与超限提示
 function attachDirectFlags(videoInfo, isDirectMode = true, env = null) {
 	if (!videoInfo || !videoInfo.project || !Array.isArray(videoInfo.project.url_list)) {
 		return videoInfo
 	}
 	const platform = String(videoInfo.platform || '').toLowerCase()
+	const platformMeta = getPlatformMeta(platform)
+	videoInfo.platform_name = videoInfo.platform_name || platformMeta.name
+	videoInfo.platform_icon = videoInfo.platform_icon || platformMeta.icon
+
 	videoInfo.project.direct_flags = videoInfo.project.url_list.map((url) => {
 		if (!isDirectMode || !url) return false
 		if (String(url).includes('/api/proxyFile?url=')) return false
@@ -214,6 +269,13 @@ function attachDirectFlags(videoInfo, isDirectMode = true, env = null) {
 		if (!host || isAlwaysProxyHost(host)) return false
 		return isDirectDomain(host)
 	})
+
+	const firstUrl = videoInfo.project.url_list[0] || ''
+	const firstHost = extractHostname(firstUrl)
+	videoInfo.project.preview_use_proxy =
+		videoInfo.project.type === 'video' &&
+		isDirectMode &&
+		Boolean(firstUrl && (platform === 'bilibili' || isAlwaysProxyHost(firstHost)))
 
 	const { maxDownloadSizeBytes, maxDownloadLimitMsg } = getDownloadConfig(env)
 	const firstSize = Array.isArray(videoInfo.project.size_list)
@@ -917,23 +979,24 @@ export default {
 			})
 		}
 
-		// 2. 示例列表
+		// 2. 示例列表与小程序远程配置（单次请求同时下发）
 		if (pathname === '/api/examples') {
 			const platform = reqUrl.searchParams.get('platform')?.toLowerCase()
 			const type = reqUrl.searchParams.get('type')?.toLowerCase()
 			let list = EXAMPLE_LINKS
 			if (platform) list = list.filter((i) => i.platform === platform)
 			if (type) list = list.filter((i) => i.type === type)
-			return jsonResponse({ success: true, data: list })
+			return jsonResponse({ success: true, data: list, mpConfig: getMpConfig(env) })
 		}
 
-		// 2.0 客户端动态配置（下载大小限制 + 直连白名单）
+		// 2.0 客户端动态配置（下载大小限制 + 直连白名单 + 小程序远程配置）
 		if (pathname === '/api/config') {
 			return jsonResponse({
 				success: true,
 				data: {
 					...getDownloadConfig(env),
-					directDomains: DIRECT_DOMAINS
+					directDomains: DIRECT_DOMAINS,
+					mpConfig: getMpConfig(env)
 				}
 			})
 		}
