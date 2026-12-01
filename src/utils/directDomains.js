@@ -71,7 +71,7 @@ const DIRECT_DOMAINS = [
 const DIRECT_DOMAIN_SET = new Set(DIRECT_DOMAINS.map((d) => d.toLowerCase()))
 
 // 单文件下载大小限制配置（单位：MB；支持通过环境变量 MAX_DOWNLOAD_SIZE_MB 覆盖，设为 0 表示不限制）
-const DEFAULT_MAX_DOWNLOAD_SIZE_MB = 50
+const DEFAULT_MAX_DOWNLOAD_SIZE_MB = 100
 
 function getDownloadConfig() {
 	let maxMB = DEFAULT_MAX_DOWNLOAD_SIZE_MB

@@ -48,7 +48,7 @@ const ALLOWED_HOST_SUFFIXES = [
 ]
 
 const BILIBILI_HOST_PATTERN = /bilivideo\.|hdslb\.com|akamaized\.net|bilibili\.com/i
-const DEFAULT_MAX_DOWNLOAD_SIZE_MB = 50
+const DEFAULT_MAX_DOWNLOAD_SIZE_MB = 100
 const REPORTED_FALLBACK_KEYS = new Set()
 
 const CORS_HEADERS = {

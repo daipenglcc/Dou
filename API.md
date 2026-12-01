@@ -50,9 +50,9 @@
     }
   },
   "config": {
-    "maxDownloadSizeMB": 50,
-    "maxDownloadSizeBytes": 52428800,
-    "maxDownloadLimitMsg": "当前视频超过 50MB，受小程序平台规则限制，暂不支持直接下载保存。"
+    "maxDownloadSizeMB": 100,
+    "maxDownloadSizeBytes": 104857600,
+    "maxDownloadLimitMsg": "当前视频超过 100MB，受小程序平台规则限制，暂不支持直接下载保存。"
   },
   "message": "解析成功",
   "timestamp": "2026-12-01T07:00:00.000Z"

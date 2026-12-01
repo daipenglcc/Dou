@@ -34,7 +34,7 @@ npm run lint    # ESLint 检查与自动修复
 | 变量名 | 说明 | 默认值 |
 |--------|------|--------|
 | `POSTGRES_URL` | Neon PostgreSQL 连接串 | 未配置时跳过数据库写入 |
-| `MAX_DOWNLOAD_SIZE_MB` | 单文件下载大小上限（MB），设为 `0` 表示不限制 | `50` |
+| `MAX_DOWNLOAD_SIZE_MB` | 单文件下载大小上限（MB），设为 `0` 表示不限制 | `100` |
 | `MP_NOTICE` | 小程序首页顶部临时公告（为空不显示） | `""` |
 | `WX_APP_ID` / `WX_APP_SECRET` | 微信小程序登录凭据 | 内置默认值 |
 | `MAIL_USER` / `MAIL_PASS` / `REPORT_EMAIL` | QQ SMTP 发信账号、授权码与自检告警收件箱 | 内置默认值 |
