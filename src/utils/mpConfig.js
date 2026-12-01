@@ -40,6 +40,7 @@ const MP_CONFIG = {
 	},
 	// 网络与并发控制参数
 	parseTimeoutMs: 15000,
+	downloadTimeoutMs: 180000,
 	imageConcurrency: 3
 }
 
