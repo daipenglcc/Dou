@@ -1840,11 +1840,18 @@
 							<span>{{ videoDownloadState.downloading ? videoDownloadState.statusText : '下载视频' }}</span>
 						</span>
 					</div>
-					<div v-else class="btn-action-download" @click="downloadImages">
-						<svg class="icon-svg" width="18" height="18" viewBox="0 0 24 24">
-							<path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />
-						</svg>
-						<span>下载图片 ({{ selectedCount }})</span>
+					<div v-else class="btn-action-download"
+						:class="{ downloading: imageDownloadState.downloading }"
+						@click="downloadImages">
+						<div v-if="imageDownloadState.downloading && imageDownloadState.progress > 0"
+							class="btn-download-progress-bar"
+							:style="{ width: imageDownloadState.progress + '%' }"></div>
+						<span class="btn-download-content">
+							<svg class="icon-svg" width="18" height="18" viewBox="0 0 24 24">
+								<path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />
+							</svg>
+							<span>{{ imageDownloadState.downloading ? imageDownloadState.statusText : `下载图片 (${selectedCount})` }}</span>
+						</span>
 					</div>
 				</div>
 			</div>
@@ -1954,11 +1961,17 @@
 						progress: 0,
 						statusText: ''
 					});
+					const imageDownloadState = ref({
+						downloading: false,
+						progress: 0,
+						statusText: ''
+					});
 					const downloadConfig = ref({
 						maxDownloadSizeMB: 50,
 						maxDownloadSizeBytes: 50 * 1024 * 1024,
 						maxDownloadLimitMsg: '当前视频超过 50MB，受小程序平台规则限制，暂不支持直接下载保存。'
 					});
+					const ALWAYS_PROXY_HOST_PATTERN = /bilivideo\.|hdslb\.com|akamaized\.net|bilibili\.com/i;
 					const reportedFallbackHosts = new Set();
 
 					const showInfoModal = (title, content, confirmText = '确定') => {
@@ -2254,9 +2267,35 @@
 						document.body.removeChild(a);
 					};
 
+					// 与小程序保持一致：判断是否属于已知必须走代理的平台/域名（如 B 站）
+					const isAlwaysProxy = (url, platform = '') => {
+						if (String(platform).toLowerCase() === 'bilibili') return true;
+						if (!url) return false;
+						try {
+							return ALWAYS_PROXY_HOST_PATTERN.test(new URL(url).hostname);
+						} catch (e) {
+							return false;
+						}
+					};
+
+					// 与小程序保持一致：HTTPS 页面下自动将 http:// 升级为 https://，避免 Mixed Content 误触发降级
+					const normalizeHttpsUrl = (url) => {
+						if (!url) return '';
+						if (window.location.protocol === 'https:') {
+							return String(url).trim().replace(/^http:\/\//i, 'https://');
+						}
+						return String(url).trim();
+					};
+
+					// 校验响应头 Content-Type 是否为 HTML/JSON 错误页
+					const isInvalidMediaContentType = (contentType = '') => {
+						const ct = String(contentType).toLowerCase();
+						return ct.includes('text/html') || ct.includes('application/json');
+					};
+
 					// 静默上报降级为代理的媒体域名（便于发邮件提醒并补充白名单配置）
 					const reportProxyFallback = ({ url, platform, mediaType, reason }) => {
-						if (!url || platform === 'bilibili') return;
+						if (!url || isAlwaysProxy(url, platform)) return;
 						let host = '';
 						try {
 							host = new URL(url).hostname.toLowerCase();
@@ -2275,19 +2314,23 @@
 							source: 'web'
 						});
 
-						fetch('/api/report-proxy-fallback', {
-							method: 'POST',
-							headers: { 'Content-Type': 'application/json' },
-							body: payload,
-							keepalive: true
-						}).catch(() => {
+						const sendToWorker = () => {
 							fetch(`${WORKER_BASE}/api/report-proxy-fallback`, {
 								method: 'POST',
 								headers: { 'Content-Type': 'application/json' },
 								body: payload,
 								keepalive: true
 							}).catch(() => { });
-						});
+						};
+
+						fetch('/api/report-proxy-fallback', {
+							method: 'POST',
+							headers: { 'Content-Type': 'application/json' },
+							body: payload,
+							keepalive: true
+						}).then((res) => {
+							if (!res.ok) sendToWorker();
+						}).catch(sendToWorker);
 					};
 
 					// 下载功能（直连优先 + 实时进度提示 + 跨域/异常自动降级代理）
@@ -2319,7 +2362,7 @@
 						const title = sanitizeFileName(parseResult.value?.project?.title, 'video');
 
 						// B 站强校验 Referer 防盗链，直接走代理流式下载
-						if (platform === 'bilibili') {
+						if (isAlwaysProxy(rawVideoUrl.value, platform)) {
 							showToast('B站视频正在通过代理下载...');
 							triggerProxyVideoDownload(rawVideoUrl.value, title);
 							return;
@@ -2328,19 +2371,20 @@
 						videoDownloadState.value = {
 							downloading: true,
 							progress: 0,
-							statusText: '正在直连下载...'
+							statusText: '直连下载中...'
 						};
 
 						try {
-							const res = await fetch(rawVideoUrl.value, {
+							const directUrl = normalizeHttpsUrl(rawVideoUrl.value);
+							const res = await fetch(directUrl, {
 								referrerPolicy: 'no-referrer'
 							});
 							if (!res.ok) {
 								throw new Error(`HTTP ${res.status}`);
 							}
 							const contentType = res.headers.get('content-type') || '';
-							if (contentType.includes('text/html')) {
-								throw new Error('返回内容为 HTML 而非视频流');
+							if (isInvalidMediaContentType(contentType)) {
+								throw new Error(`返回非媒体类型(${contentType.split(';')[0]})`);
 							}
 
 							const headerLen = parseInt(res.headers.get('content-length') || '0', 10);
@@ -2361,9 +2405,9 @@
 										if (totalBytes > 0) {
 											const pct = Math.min(99, Math.round((receivedBytes / totalBytes) * 100));
 											videoDownloadState.value.progress = pct;
-											videoDownloadState.value.statusText = `直连下载中 ${pct}%`;
+											videoDownloadState.value.statusText = `直连下载 ${pct}%`;
 										} else {
-											videoDownloadState.value.statusText = `直连下载中 ${formatBytes(receivedBytes)}`;
+											videoDownloadState.value.statusText = `直连下载 ${formatBytes(receivedBytes)}`;
 										}
 									}
 								}
@@ -2398,6 +2442,10 @@
 					};
 
 					const downloadImages = async () => {
+						if (imageDownloadState.value.downloading) {
+							showToast('图片正在下载中，请稍候');
+							return;
+						}
 						const selected = imageList.value.filter(i => i.selected);
 						if (selected.length === 0) {
 							showToast('请先选择图片');
@@ -2405,32 +2453,81 @@
 						}
 
 						const platform = parseResult.value?.platform || '';
-						showToast(`开始下载 ${selected.length} 张图片...`);
-						for (const img of selected) {
-							try {
-								let res;
+						const total = selected.length;
+						let successCount = 0;
+						let failCount = 0;
+
+						imageDownloadState.value = {
+							downloading: true,
+							progress: 0,
+							statusText: `下载中 0/${total}`
+						};
+
+						try {
+							for (let i = 0; i < total; i++) {
+								const img = selected[i];
 								try {
-									res = await fetch(img.url, { referrerPolicy: 'no-referrer' });
-									if (!res.ok) throw new Error(`direct fetch HTTP ${res.status}`);
-								} catch (corsErr) {
-									// 直连触发跨域限制时自动降级走 Cloudflare 代理并上报域名
-									reportProxyFallback({
-										url: img.url,
-										platform,
-										mediaType: 'image',
-										reason: `Web端图片直连失败自动降级: ${corsErr?.message || 'CORS或网络受限'}`
-									});
-									res = await fetch(`${WORKER_BASE}/api/proxyFile?url=${encodeURIComponent(img.url)}`);
+									let res;
+									const proxyUrl = `${WORKER_BASE}/api/proxyFile?url=${encodeURIComponent(img.url)}`;
+									if (isAlwaysProxy(img.url, platform)) {
+										res = await fetch(proxyUrl);
+									} else {
+										try {
+											res = await fetch(normalizeHttpsUrl(img.url), { referrerPolicy: 'no-referrer' });
+											const ct = res.headers.get('content-type') || '';
+											if (!res.ok) throw new Error(`HTTP ${res.status}`);
+											if (isInvalidMediaContentType(ct)) {
+												throw new Error(`返回非图片类型(${ct.split(';')[0]})`);
+											}
+										} catch (corsErr) {
+											// 直连触发跨域/异常时自动降级走代理并上报域名
+											reportProxyFallback({
+												url: img.url,
+												platform,
+												mediaType: 'image',
+												reason: `Web端图片直连失败自动降级: ${corsErr?.message || 'CORS或网络受限'}`
+											});
+											res = await fetch(proxyUrl);
+										}
+									}
+
+									const finalCt = res.headers.get('content-type') || '';
+									if (!res.ok || isInvalidMediaContentType(finalCt)) {
+										throw new Error(`代理下载失败 HTTP ${res.status}`);
+									}
+
+									const blob = await res.blob();
+									triggerBlobDownload(blob, `image_${img.id}.jpg`);
+									successCount++;
+								} catch (e) {
+									failCount++;
+									console.error('图片下载失败', e);
 								}
-								const blob = await res.blob();
-								triggerBlobDownload(blob, `image_${img.id}.jpg`);
-								// 加点延时防止浏览器拦截过多并发下载
-								await new Promise(r => setTimeout(r, 300));
-							} catch (e) {
-								console.error('图片下载失败', e);
+
+								const completed = successCount + failCount;
+								imageDownloadState.value.progress = Math.round((completed / total) * 100);
+								imageDownloadState.value.statusText = `下载中 ${completed}/${total}`;
+
+								if (i < total - 1) {
+									// 加点延时防止浏览器拦截过多并发下载
+									await new Promise(r => setTimeout(r, 300));
+								}
 							}
+						} finally {
+							imageDownloadState.value = {
+								downloading: false,
+								progress: 0,
+								statusText: ''
+							};
 						}
-						showToast('图片下载完成');
+
+						if (failCount === 0) {
+							showToast(`已保存 ${successCount} 张图片`);
+						} else if (successCount === 0) {
+							showToast('图片下载失败，请稍后重试');
+						} else {
+							showToast(`成功 ${successCount} 张，失败 ${failCount} 张`);
+						}
 					};
 
 					// 网页分享：直接复制带参链接
@@ -2546,6 +2643,7 @@
 						lightbox,
 						toast,
 						videoDownloadState,
+						imageDownloadState,
 						svgLogos,
 						exampleGroups,
 						videoProxySrc,

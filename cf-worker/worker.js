@@ -103,30 +103,6 @@ function getDownloadConfig(env) {
 	}
 }
 
-// 与 src/utils/directDomains.js 保持同步：单文件下载大小限制（MB，支持环境变量 MAX_DOWNLOAD_SIZE_MB 覆盖，0 表示不限制）
-const DEFAULT_MAX_DOWNLOAD_SIZE_MB = 50
-
-function getDownloadConfig(env) {
-	let maxMB = DEFAULT_MAX_DOWNLOAD_SIZE_MB
-	const envVal = env?.MAX_DOWNLOAD_SIZE_MB
-	if (envVal !== undefined && envVal !== '') {
-		const parsed = Number(envVal)
-		if (!Number.isNaN(parsed) && parsed >= 0) {
-			maxMB = parsed
-		}
-	}
-	const maxBytes = maxMB > 0 ? Math.round(maxMB * 1024 * 1024) : 0
-	const limitMsg =
-		maxMB > 0
-			? `当前视频超过 ${maxMB}MB，受小程序平台规则限制，暂不支持直接下载保存。`
-			: ''
-	return {
-		maxDownloadSizeMB: maxMB,
-		maxDownloadSizeBytes: maxBytes,
-		maxDownloadLimitMsg: limitMsg
-	}
-}
-
 const EXAMPLE_LINKS = [
 	{
 		platform: 'douyin',
