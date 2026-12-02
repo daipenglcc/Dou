@@ -35,7 +35,7 @@
   - `src/utils/platforms/xiaohongshuParser.js`：新增 `resolveShortUrl()` 双出口轻量展开 `xhslink` 短链（Vercel 优先走 CF 边缘 `redirect: 'manual'` 仅取 302 `Location`），再对真实落地页执行四级多 IP 兜底链（`Desktop` → `Mobile` → `Edge-Desktop` → `Edge-Mobile`）。
   - `src/utils/healthCheck.js`：`probeHttpResource()` 为 `axios.head()`（8s）增加 `try/catch`，超时或非 2xx 均自动降级 `Range GET`（10s）；解析自检请求超时由 15s 放宽至 20s。
 - **涉及文件**：`cf-worker/worker.js`、`src/utils/edgeFetch.js`、`src/utils/platforms/douyinParser.js`、`src/utils/platforms/xiaohongshuParser.js`、`src/utils/healthCheck.js`、`AGENTS.md`
-- **验证结果**：`npm run lint` 通过；本地 8/8 自检 + 模拟直连超时降级边缘中继 + 模拟 HEAD 超时降级 Range GET 均验证通过，并将在部署后执行线上端到端自检验收。
+- **验证结果**：`npm run lint` 通过；线上 `GET https://douyin.vues.cn/api/health-check` 实测 **8/8 全部通过**（抖音图集 1797ms/35张、小红书视频 1872ms/12.15MB、小红书图集 2196ms/4张、今日头条视频 1061ms/3.39MB），所有解析项均在 0.7s~2.4s 内完成。
 
 ### 2026-11-24 | 抖音 · 图集 — Cloudflare 节点偶发风控限频，升级四层垫底解析架构
 - **自检报错**：`抱歉，抖音近期风控比较严，暂时没法解析啦，建议先试试其他平台~`
