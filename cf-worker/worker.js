@@ -221,6 +221,7 @@ export default {
 				outHeaders.set('User-Agent', DESKTOP_UA)
 			}
 
+			const redirectMode = body.redirect === 'manual' ? 'manual' : 'follow'
 			const timeoutMs = Math.min(Math.max(Number(body.timeoutMs) || 8000, 1500), 9500)
 			const controller = new AbortController()
 			const timer = setTimeout(() => controller.abort(), timeoutMs)
@@ -228,13 +229,17 @@ export default {
 				const upstream = await fetch(targetUrl.toString(), {
 					method: 'GET',
 					headers: outHeaders,
-					redirect: 'follow',
+					redirect: redirectMode,
 					signal: controller.signal
 				})
-				const text = await upstream.text()
+				const location = upstream.headers.get('location') || ''
+				const isManualRedirect =
+					redirectMode === 'manual' && upstream.status >= 300 && upstream.status < 400
+				const text = isManualRedirect ? '' : await upstream.text()
 				return jsonResponse({
 					success: true,
 					status: upstream.status,
+					location,
 					finalUrl: upstream.url || targetUrl.toString(),
 					contentType: upstream.headers.get('content-type') || '',
 					body: text.slice(0, 2 * 1024 * 1024)

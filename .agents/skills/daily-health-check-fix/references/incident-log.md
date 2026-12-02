@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | **抖音 · 视频** | `aweme/detail` 触发 Argus 403 风控；`_ROUTER_DATA` 下线 `videoInfoRes` | 优先调用 `iesdouyin` `slidesinfo` API，并直接读取 `data_size` 跳过 `HEAD` |
 | **抖音 · 图集** | Vercel 云主机 IP 被 `/note/` 页面拦截；JSON-LD 偶发空 `url_list` | `src/` 解析器双出口 IP 池（Vercel 直连 + Cloudflare `/api/edge-fetch` 受限白名单中继）× 双域名（`iesdouyin`/`douyin`）× 5 蜘蛛 UA 分批竞速 + `slidesinfo`/`detail`/`_ROUTER_DATA` 逐级兜底 + 强制校验 `images.length > 0` |
-| **小红书 · 视频/图集** | AWS/Vercel 云主机 IP 被静默丢包超时（10s×2=20s）；海外 IP 跳转到国际版 `rednote`（`rednotecdn.com` 禁 `HEAD` 返 404）；桌面端偶发触发风控 | 四级多 IP 兜底（Edge-Desktop / Edge-Mobile / Direct-Desktop / Direct-Mobile，Vercel 环境优先走 CF 边缘中继）；`healthCheck.js` `HEAD` 失败/超时均自动降级 `Range GET`；代理白名单包含 `rednotecdn.com` / `rednote.com` |
+| **小红书 · 视频/图集** | Vercel AWS `hkg1` 访问短链 `xhslink.cn` 被静默丢包超时（10s×2=20s），而 CF 边缘直抓落地页易被 `rednote.com` 跳登录墙；海外 IP 返回 `rednotecdn.com`（禁 `HEAD` 返 404） | 短链阶段双出口 302 轻量展开（Vercel 优先走 CF `/api/edge-fetch` `redirect: 'manual'` 200ms 拿 `Location` 真实落地页）+ 落地页四级多 IP 兜底（Desktop / Mobile / Edge-Desktop / Edge-Mobile）；`healthCheck.js` `HEAD` 失败/超时自动降级 `Range GET`；代理白名单包含 `rednotecdn.com` / `rednote.com` |
 | **快手 · 视频/图集** | 页面结构变动，视频地址嵌套层级不固定 | 递归搜索 `window.INIT_STATE` 中含 `mainMvUrls` / 图集字段的对象 |
 | **哔哩哔哩 · 视频** | Cloudflare IP 访问 `m.bilibili.com` 返 `HTTP 412`；视频流防盗链 `403` | Worker 优先调官方 JSON API (`api.bilibili.com/x/web-interface/view`)，遇风控自动回源 Vercel；代理与健康检查自动补 `Referer: https://www.bilibili.com/` |
 | **今日头条 · 视频** | 抓 HTML 只能拿到网页链接而非真实 MP4 | 改用 `m.toutiao.com/i{id}/info/v2/` + Base64 解码 `play_auth_token_v2` 换取 `vod.bytedanceapi.com` 真实 MP4 直链 |
@@ -26,12 +26,13 @@
   - 小红书 · 视频 / 图集：`timeout of 15000ms exceeded`（15004ms / 15002ms）
   - 今日头条 · 视频：`媒体直链异常: timeout of 6000ms exceeded`（2223ms）
 - **根因分类**：
-  - 抖音 · 图集 & 小红书 · 视频/图集：`B` — CF Worker 瘦身为纯透传网关后，解析请求全部单一经由 Vercel AWS 香港（`hkg1`）IP 发出：抖音 `/note/` Web WAF 拦截 AWS 机房 IP，小红书对 AWS `hkg1` IP 静默丢包导致 Desktop(10s) + Mobile(10s) = 20.5s 串行超时，超过自检 15s 上限。
+  - 抖音 · 图集：`B` — CF Worker 瘦身为纯透传网关后，抖音 `/note/` 请求全部经由 Vercel AWS 香港（`hkg1`）单 IP 池发出，被抖音 Web WAF 拦截。
+  - 小红书 · 视频/图集：`B` — 实测精准拆解出双段差异：Vercel AWS `hkg1` 仅对短链域名 `xhslink.cn` 静默丢包超时（10s×2=20.5s），但拿到真实 `xiaohongshu.com/discovery/item/...` 落地页后可在 1~2s 内成功提取视频与全部图集；相反 Cloudflare 边缘 200ms 即可展开 `xhslink.cn` 302，但直接访问落地页会被 `rednote.com` 强制跳登录页。
   - 今日头条 · 视频：`C` — 头条解析本身成功返回 `v11-default.365yg.com` MP4 直链，但 `healthCheck.js` 的 `probeHttpResource()` 未给 `axios.head()`（6s）包 `try/catch`，导致跨洋 `HEAD` 偶发超时直接抛错，未能降级走 `Range GET`。
 - **修复与兜底措施**：
-  - 在 `cf-worker/worker.js` 新增极简受限白名单抓取中继 `POST /api/edge-fetch`（校验 `X-Edge-Token` 与 `ALLOWED_FETCH_HOST_SUFFIXES`，不含任何平台解析逻辑），并在 `src/utils/edgeFetch.js` 封装客户端，使 `src/` 单源站解析器重新具备「Vercel 直连 + Cloudflare 边缘」双出口 IP 池能力。
+  - 在 `cf-worker/worker.js` 新增极简受限白名单抓取中继 `POST /api/edge-fetch`（支持 `redirect: 'follow' | 'manual'`，校验 `X-Edge-Token` 与 `ALLOWED_FETCH_HOST_SUFFIXES`，不含任何平台解析逻辑），并在 `src/utils/edgeFetch.js` 封装 `edgeFetchText` 与 `edgeResolveRedirectUrl`。
   - `src/utils/platforms/douyinParser.js`：`tryParseJsonLd` 增量升级为双 IP 池 × 双域名 × 5 蜘蛛 UA 分批竞速，且 `/note/` 路径在 JSON-LD 失败后不再跳过 `slidesinfo` 策略 A，保留全部四级兜底。
-  - `src/utils/platforms/xiaohongshuParser.js`：升级为四级多 IP 兜底链（`Edge-Desktop` / `Edge-Mobile` / `Desktop` / `Mobile`），Vercel 环境优先走边缘中继避免 20s 静默丢包，本地环境保持直连优先、边缘兜底。
+  - `src/utils/platforms/xiaohongshuParser.js`：新增 `resolveShortUrl()` 双出口轻量展开 `xhslink` 短链（Vercel 优先走 CF 边缘 `redirect: 'manual'` 仅取 302 `Location`），再对真实落地页执行四级多 IP 兜底链（`Desktop` → `Mobile` → `Edge-Desktop` → `Edge-Mobile`）。
   - `src/utils/healthCheck.js`：`probeHttpResource()` 为 `axios.head()`（8s）增加 `try/catch`，超时或非 2xx 均自动降级 `Range GET`（10s）；解析自检请求超时由 15s 放宽至 20s。
 - **涉及文件**：`cf-worker/worker.js`、`src/utils/edgeFetch.js`、`src/utils/platforms/douyinParser.js`、`src/utils/platforms/xiaohongshuParser.js`、`src/utils/healthCheck.js`、`AGENTS.md`
 - **验证结果**：`npm run lint` 通过；本地 8/8 自检 + 模拟直连超时降级边缘中继 + 模拟 HEAD 超时降级 Range GET 均验证通过，并将在部署后执行线上端到端自检验收。

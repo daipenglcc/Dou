@@ -50,13 +50,66 @@ async function edgeFetchText(targetUrl, { headers = {}, timeoutMs = 8000 } = {})
 
 	return {
 		status: resp.data.status || 200,
+		location: resp.data.location || '',
 		data: typeof resp.data.body === 'string' ? resp.data.body : '',
 		finalUrl: resp.data.finalUrl || targetUrl,
 		contentType: resp.data.contentType || ''
 	}
 }
 
+/**
+ * 通过 Cloudflare Worker 边缘节点轻量展开短链 302 Location（不下载落地页 HTML）
+ * @param {string} startUrl - 初始短链
+ * @param {Object} options - 请求头、超时与最大跳数
+ * @returns {Promise<string>} 展开后的真实链接
+ */
+async function edgeResolveRedirectUrl(
+	startUrl,
+	{ headers = {}, timeoutMs = 5000, maxHops = 2 } = {}
+) {
+	const cfg = getEdgeFetchConfig()
+	if (cfg.disabled) return startUrl
+
+	let currentUrl = startUrl
+	for (let i = 0; i < maxHops; i++) {
+		try {
+			const resp = await axios.post(
+				cfg.url,
+				{
+					url: currentUrl,
+					headers,
+					redirect: 'manual',
+					timeoutMs: Math.min(timeoutMs, 8000)
+				},
+				{
+					headers: {
+						'Content-Type': 'application/json',
+						'X-Edge-Token': cfg.token
+					},
+					timeout: timeoutMs + 2500,
+					validateStatus: () => true
+				}
+			)
+			const data = resp.data
+			if (
+				resp.status === 200 &&
+				data?.success &&
+				[301, 302, 303, 307, 308].includes(data.status) &&
+				data.location
+			) {
+				currentUrl = new URL(data.location, currentUrl).toString()
+			} else {
+				break
+			}
+		} catch {
+			break
+		}
+	}
+	return currentUrl
+}
+
 module.exports = {
 	isEdgeFetchEnabled,
-	edgeFetchText
+	edgeFetchText,
+	edgeResolveRedirectUrl
 }

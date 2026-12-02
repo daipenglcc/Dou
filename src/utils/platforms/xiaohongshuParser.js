@@ -1,5 +1,6 @@
 const axios = require('axios')
-const { isEdgeFetchEnabled, edgeFetchText } = require('../edgeFetch')
+const { resolveRedirectUrl } = require('../resolveRedirect')
+const { isEdgeFetchEnabled, edgeFetchText, edgeResolveRedirectUrl } = require('../edgeFetch')
 
 const DESKTOP_HEADERS = {
 	'User-Agent':
@@ -50,71 +51,44 @@ class XiaohongshuParser {
 	async parseUrl(shareUrl) {
 		console.log('开始解析小红书链接:', shareUrl)
 
-		// 1. 从输入文本中提取链接
+		// 1. 从输入文本中提取链接；若为 xhslink 短链则先轻量展开 302 Location（解决 Vercel AWS IP 访问 xhslink.cn 静默丢包超时问题）
 		const urls = shareUrl.match(/(https?:\/\/[a-zA-Z0-9\-._~:/?#@!$&'()*+,;=%]+)/g)
-		const targetUrl = urls && urls.length > 0 ? urls[0] : shareUrl
+		const rawUrl = urls && urls.length > 0 ? urls[0] : shareUrl
+		const targetUrl = await this.resolveShortUrl(rawUrl)
 
-		// 2. 四级多 IP 兜底策略（桌面端/移动端 × Cloudflare 边缘中继/源站直连）
-		// Vercel 云主机 IP 易被小红书静默丢包超时，故在 VERCEL 环境下优先走边缘中继，源站直连保留为后备兜底
+		// 2. 四级多 IP 兜底策略（源站 Desktop/Mobile 直连优先 + Cloudflare 边缘 Desktop/Mobile 双重兜底）
+		// 实测：展开短链后的 xiaohongshu.com/discovery/item 落地页在 Vercel 香港节点可 1~2s 直连穿透，而 CF 边缘易被 rednote 跳登录页
 		const useEdge = isEdgeFetchEnabled()
-		const strategies =
-			process.env.VERCEL && useEdge
+		const strategies = [
+			{
+				name: 'Desktop',
+				headers: DESKTOP_HEADERS,
+				viaEdge: false,
+				timeoutMs: 8000
+			},
+			{
+				name: 'Mobile',
+				headers: MOBILE_HEADERS,
+				viaEdge: false,
+				timeoutMs: 8000
+			},
+			...(useEdge
 				? [
 						{
 							name: 'Edge-Desktop',
 							headers: DESKTOP_HEADERS,
 							viaEdge: true,
-							timeoutMs: 7500
+							timeoutMs: 8000
 						},
 						{
 							name: 'Edge-Mobile',
 							headers: MOBILE_HEADERS,
 							viaEdge: true,
-							timeoutMs: 7500
-						},
-						{
-							name: 'Desktop',
-							headers: DESKTOP_HEADERS,
-							viaEdge: false,
-							timeoutMs: 5000
-						},
-						{
-							name: 'Mobile',
-							headers: MOBILE_HEADERS,
-							viaEdge: false,
-							timeoutMs: 5000
+							timeoutMs: 8000
 						}
 					]
-				: [
-						{
-							name: 'Desktop',
-							headers: DESKTOP_HEADERS,
-							viaEdge: false,
-							timeoutMs: 6000
-						},
-						{
-							name: 'Mobile',
-							headers: MOBILE_HEADERS,
-							viaEdge: false,
-							timeoutMs: 6000
-						},
-						...(useEdge
-							? [
-									{
-										name: 'Edge-Desktop',
-										headers: DESKTOP_HEADERS,
-										viaEdge: true,
-										timeoutMs: 8000
-									},
-									{
-										name: 'Edge-Mobile',
-										headers: MOBILE_HEADERS,
-										viaEdge: true,
-										timeoutMs: 8000
-									}
-								]
-							: [])
-					]
+				: [])
+		]
 
 		let lastError = null
 		for (const strategy of strategies) {
@@ -137,6 +111,50 @@ class XiaohongshuParser {
 		}
 
 		throw lastError || new Error('无法从小红书页面中提取有效数据')
+	}
+
+	/**
+	 * 轻量展开小红书短链（xhslink.cn / xhslink.com），支持双出口 IP 兜底
+	 */
+	async resolveShortUrl(rawUrl) {
+		if (!/xhslink\./i.test(rawUrl)) return rawUrl
+
+		const headers = { 'User-Agent': MOBILE_HEADERS['User-Agent'] }
+		const useEdge = isEdgeFetchEnabled()
+		const resolvers =
+			process.env.VERCEL && useEdge
+				? [
+						() =>
+							edgeResolveRedirectUrl(rawUrl, {
+								headers,
+								timeoutMs: 5000,
+								maxHops: 2
+							}),
+						() => resolveRedirectUrl(rawUrl, headers, 2)
+					]
+				: [
+						() => resolveRedirectUrl(rawUrl, headers, 2),
+						...(useEdge
+							? [
+									() =>
+										edgeResolveRedirectUrl(rawUrl, {
+											headers,
+											timeoutMs: 5000,
+											maxHops: 2
+										})
+								]
+							: [])
+					]
+
+		for (const resolve of resolvers) {
+			const expanded = await resolve()
+			if (expanded && expanded !== rawUrl && !/xhslink\./i.test(expanded)) {
+				console.log('[XiaohongshuParser] 短链展开成功:', expanded)
+				return expanded
+			}
+		}
+
+		return rawUrl
 	}
 
 	/**
