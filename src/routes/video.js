@@ -50,6 +50,10 @@ function wrapUrlsWithProxy(data, base) {
 	}
 }
 
+function getBeijingTimestamp() {
+	return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 19).replace('T', ' ')
+}
+
 async function getFileSize(url) {
 	try {
 		const response = await axios.head(url, {
@@ -223,10 +227,7 @@ router.post('/parse', async (ctx) => {
 					const title = videoInfo.project?.title || videoInfo.project?.desc || ''
 					const platform = videoInfo.platform || 'unknown'
 					const mediaType = videoInfo.project?.type || 'unknown'
-					const now = new Date(Date.now() + 8 * 3600000)
-						.toISOString()
-						.slice(0, 19)
-						.replace('T', ' ')
+					const now = getBeijingTimestamp()
 					await pool.query(
 						'INSERT INTO parse_records (openid, platform, media_type, url, title, created_at) VALUES ($1, $2, $3, $4, $5, $6)',
 						[openid, platform, mediaType, inputText, title, now]
@@ -311,7 +312,20 @@ router.get('/records', async (ctx) => {
 			return
 		}
 
-		const result = await pool.query('SELECT * FROM parse_records ORDER BY created_at DESC')
+		// parse_records.created_at 存的是北京时间墙钟 TIMESTAMP（无时区），直接格式化为带 +08:00 的 ISO-8601
+		// 避免 pg 驱动在 Vercel(UTC) 下误按 UTC 解析并拼上 Z，导致客户端(+8)二次偏移快 8 小时
+		const result = await pool.query(`
+			SELECT
+				id,
+				openid,
+				platform,
+				media_type,
+				url,
+				title,
+				to_char(created_at, 'YYYY-MM-DD"T"HH24:MI:SS"+08:00"') AS created_at
+			FROM parse_records
+			ORDER BY parse_records.created_at DESC, id DESC
+		`)
 		const rows = (result.rows || []).map((row) => {
 			const meta = getPlatformMeta(row.platform)
 			return {
@@ -346,7 +360,7 @@ router.post('/records', async (ctx) => {
 			return
 		}
 
-		const now = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 19).replace('T', ' ')
+		const now = getBeijingTimestamp()
 		await pool.query(
 			'INSERT INTO parse_records (openid, platform, media_type, url, title, created_at) VALUES ($1, $2, $3, $4, $5, $6)',
 			[openid, platform || 'unknown', media_type || 'unknown', url, title || '', now]
