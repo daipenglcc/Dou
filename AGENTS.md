@@ -11,7 +11,8 @@
 - **主站业务源站（`https://douyin.vues.cn`）**：部署在 Vercel 香港节点（`vercel.json` `regions: ["hkg1"]`），`src/` 为**唯一业务逻辑与配置真相来源**（所有平台解析器、示例 `examples.js`、直连白名单与大小限制 `directDomains.js`、小程序远程配置 `mpConfig.js`、每日自检与降级邮件告警 `healthCheck.js`）。
 - **边缘代理与缓存网关（`https://download.vues.cn`）**：由 `cf-worker/worker.js` 承载（`wrangler.jsonc` 配置 `placement.region: "aws:ap-east-1"` 靠近香港），仅负责：
   1. 绕过 Vercel 4.5MB 限制的高速流式代理（`/api/proxyFile`、`/api/download-stream`）；
-  2. 对 `/api/parse`（5 分钟）和 `/api/examples`（60 秒）做边缘缓存并透传回源主站；其余 `/api/*` 透明透传。
+  2. 对 `/api/parse`（5 分钟）和 `/api/examples`（60 秒）做边缘缓存并透传回源主站；其余 `/api/*` 透明透传；
+  3. 为主站解析器提供受限白名单的边缘抓取中继（`/api/edge-fetch`，不含任何平台解析逻辑），在 Vercel 云主机 IP 遇风控/超时时切换 Cloudflare 出口 IP 池兜底。
 
 ## 常用命令
 
@@ -43,6 +44,7 @@ src/utils/healthCheck.js           ← 每日解析与直连自检、降级代�
 src/utils/mailer.js                ← QQ SMTP 发信实例
 src/utils/db.js                    ← PostgreSQL（Neon）连接池（pg）
 src/utils/userAgents.js            ← UA 池，getRandomUA()
+src/utils/edgeFetch.js             ← 受限白名单边缘抓取中继客户端（双 IP 池兜底）
 src/views/index/index.ejs          ← Web 端单页应用（Vue 3 CDN，直连优先 + 降级代理）
 cf-worker/worker.js                ← 极简流式代理 + 边缘缓存透传网关
 ```

@@ -5,7 +5,8 @@ node_modules/
 logs/
 .eslintcache
 downloads/
-.agents
+.agents/*
+!.agents/skills/
 
 # Claude Code
 .claude

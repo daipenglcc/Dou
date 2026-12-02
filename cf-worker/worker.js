@@ -51,6 +51,41 @@ const BILIBILI_HOST_PATTERN = /bilivideo\.|hdslb\.com|akamaized\.net|bilibili\.c
 const DEFAULT_MAX_DOWNLOAD_SIZE_MB = 100
 const REPORTED_FALLBACK_KEYS = new Set()
 
+// 受限边缘抓取中继白名单（仅放行支持平台的网页/接口域名，供主站解析器在云主机 IP 遇风控时切换出口 IP 兜底）
+const DEFAULT_EDGE_FETCH_TOKEN = 'dou-edge-fetch-v1'
+const ALLOWED_FETCH_HOST_SUFFIXES = [
+	'douyin.com',
+	'iesdouyin.com',
+	'xiaohongshu.com',
+	'xhslink.cn',
+	'rednote.com',
+	'kuaishou.com',
+	'bilibili.com',
+	'b23.tv',
+	'toutiao.com',
+	'snssdk.com',
+	'bytedanceapi.com'
+]
+const ALLOWED_FETCH_HEADER_NAMES = new Set([
+	'user-agent',
+	'accept',
+	'accept-language',
+	'referer',
+	'cookie',
+	'sec-ch-ua',
+	'sec-ch-ua-mobile',
+	'sec-ch-ua-platform',
+	'sec-fetch-dest',
+	'sec-fetch-mode',
+	'sec-fetch-site',
+	'upgrade-insecure-requests'
+])
+
+function isAllowedFetchHost(hostname) {
+	const h = (hostname || '').toLowerCase()
+	return ALLOWED_FETCH_HOST_SUFFIXES.some((s) => h === s || h.endsWith('.' + s))
+}
+
 const CORS_HEADERS = {
 	'Access-Control-Allow-Origin': '*',
 	'Access-Control-Allow-Methods': 'GET, POST, HEAD, OPTIONS',
@@ -141,6 +176,77 @@ export default {
 				colo: request.cf?.colo || 'unknown',
 				status: 'ok'
 			})
+		}
+
+		// 1.5 受限白名单边缘抓取中继（供 Vercel 源站解析器遇风控/超时切换 Cloudflare 出口 IP 池兜底，不含任何平台解析逻辑）
+		if (pathname === '/api/edge-fetch' && request.method === 'POST') {
+			const expectedToken = env?.EDGE_FETCH_TOKEN || DEFAULT_EDGE_FETCH_TOKEN
+			if (request.headers.get('X-Edge-Token') !== expectedToken) {
+				return jsonResponse({ success: false, error: 'Forbidden' }, 403)
+			}
+
+			const body = await readRequestBody(request)
+			const target = body.url
+			if (!target) {
+				return jsonResponse({ success: false, error: '请提供 url 参数' }, 400)
+			}
+
+			let targetUrl
+			try {
+				targetUrl = new URL(target)
+			} catch {
+				return jsonResponse({ success: false, error: '无效的 url 参数' }, 400)
+			}
+
+			if (!isAllowedFetchHost(targetUrl.hostname)) {
+				return jsonResponse(
+					{ success: false, error: `不支持抓取该域名: ${targetUrl.hostname}` },
+					403
+				)
+			}
+
+			const outHeaders = new Headers()
+			if (body.headers && typeof body.headers === 'object') {
+				for (const [k, v] of Object.entries(body.headers)) {
+					if (
+						ALLOWED_FETCH_HEADER_NAMES.has(k.toLowerCase()) &&
+						v !== undefined &&
+						v !== null
+					) {
+						outHeaders.set(k, String(v))
+					}
+				}
+			}
+			if (!outHeaders.has('User-Agent')) {
+				outHeaders.set('User-Agent', DESKTOP_UA)
+			}
+
+			const timeoutMs = Math.min(Math.max(Number(body.timeoutMs) || 8000, 1500), 9500)
+			const controller = new AbortController()
+			const timer = setTimeout(() => controller.abort(), timeoutMs)
+			try {
+				const upstream = await fetch(targetUrl.toString(), {
+					method: 'GET',
+					headers: outHeaders,
+					redirect: 'follow',
+					signal: controller.signal
+				})
+				const text = await upstream.text()
+				return jsonResponse({
+					success: true,
+					status: upstream.status,
+					finalUrl: upstream.url || targetUrl.toString(),
+					contentType: upstream.headers.get('content-type') || '',
+					body: text.slice(0, 2 * 1024 * 1024)
+				})
+			} catch (err) {
+				return jsonResponse(
+					{ success: false, error: `边缘抓取失败: ${err?.message || 'timeout'}` },
+					502
+				)
+			} finally {
+				clearTimeout(timer)
+			}
 		}
 
 		// 2. 高速流式下载代理（绕过 Vercel 4.5MB 响应限制，支持 Range 分片与降级域名异步上报）

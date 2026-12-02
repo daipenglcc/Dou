@@ -1,5 +1,6 @@
 const axios = require('axios')
 const { resolveRedirectUrl } = require('../resolveRedirect')
+const { isEdgeFetchEnabled, edgeFetchText } = require('../edgeFetch')
 
 // 蜘蛛 User-Agent 池（用于绕过抖音 Web WAF 验证，兼容海外 Vercel 与国内节点）
 const GOOGLEBOT_UA = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
@@ -73,8 +74,8 @@ class DouyinParser {
 			if (noteResult) return noteResult
 		}
 
-		// 4. 策略 A: 请求 iesdouyin slidesinfo 接口 (免 Cookie / 免签名，直接返回完整 aweme_details)
-		if (!isNoteUrl) {
+		// 4. 策略 A: 请求 iesdouyin slidesinfo 接口 (免 Cookie / 免签名，直接返回完整 aweme_details；图文 JSON-LD 失败时也可作为兜底)
+		if (!data) {
 			const slidesApiUrl = `https://www.iesdouyin.com/web/api/v2/aweme/slidesinfo/?aweme_ids=%5B${videoId}%5D&request_source=1`
 			console.log('[DouyinParser] 尝试策略 A: 请求 slidesinfo API:', slidesApiUrl)
 
@@ -320,15 +321,20 @@ class DouyinParser {
 
 	/**
 	 * 从 iesdouyin.com / douyin.com 双域名提取 schema.org JSON-LD 图文数据
-	 * 分批并发竞速（5 蜘蛛 UA × 2 域名，不带伪造 Referer/Cookie），大幅提升云端 IP 穿透率
+	 * 分批并发竞速（5 蜘蛛 UA × 2 域名 × 双出口 IP 池：Vercel 直连 + Cloudflare 边缘中继），提升云端 IP 穿透率
 	 */
 	async tryParseJsonLd(videoId, pathsToTry = ['note', 'video']) {
-		const fetchOne = async (webUrl, name, ua) => {
-			const resp = await axios.get(webUrl, {
-				headers: { 'User-Agent': ua },
-				timeout: 7000,
-				validateStatus: () => true
-			})
+		const fetchOne = async (webUrl, name, ua, viaEdge = false) => {
+			const resp = viaEdge
+				? await edgeFetchText(webUrl, {
+						headers: { 'User-Agent': ua },
+						timeoutMs: 7000
+					})
+				: await axios.get(webUrl, {
+						headers: { 'User-Agent': ua },
+						timeout: 7000,
+						validateStatus: () => true
+					})
 			const html = typeof resp.data === 'string' ? resp.data : ''
 			const jsonLdMatch = html.match(
 				/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi
@@ -409,23 +415,67 @@ class DouyinParser {
 			throw new Error('empty images')
 		}
 
+		const useEdge = isEdgeFetchEnabled()
+		const preferEdge = Boolean(process.env.VERCEL && useEdge)
+
 		for (const pathType of pathsToTry) {
 			const iesUrl = `https://www.iesdouyin.com/share/${pathType}/${videoId}/`
 			const wwwUrl = `https://www.douyin.com/${pathType}/${videoId}`
-			const batches = [
-				[
-					[iesUrl, `${pathType}/ies/Googlebot`, GOOGLEBOT_UA],
-					[wwwUrl, `${pathType}/www/Baiduspider`, SPIDER_UA]
-				],
-				[
-					[iesUrl, `${pathType}/ies/Sogou`, SOGOU_UA],
-					[wwwUrl, `${pathType}/www/360Spider`, SPIDER360_UA],
-					[iesUrl, `${pathType}/ies/Bingbot`, BINGBOT_UA]
-				]
-			]
+			const batches = preferEdge
+				? [
+						[
+							[iesUrl, `${pathType}/edge/ies/Googlebot`, GOOGLEBOT_UA, true],
+							[wwwUrl, `${pathType}/edge/www/Baiduspider`, SPIDER_UA, true],
+							[iesUrl, `${pathType}/direct/ies/Googlebot`, GOOGLEBOT_UA, false]
+						],
+						[
+							[iesUrl, `${pathType}/edge/ies/Sogou`, SOGOU_UA, true],
+							[wwwUrl, `${pathType}/edge/www/360Spider`, SPIDER360_UA, true],
+							[iesUrl, `${pathType}/edge/ies/Bingbot`, BINGBOT_UA, true]
+						],
+						[
+							[wwwUrl, `${pathType}/direct/www/Baiduspider`, SPIDER_UA, false],
+							[iesUrl, `${pathType}/direct/ies/Sogou`, SOGOU_UA, false],
+							[wwwUrl, `${pathType}/direct/www/360Spider`, SPIDER360_UA, false],
+							[iesUrl, `${pathType}/direct/ies/Bingbot`, BINGBOT_UA, false]
+						]
+					]
+				: [
+						[
+							[iesUrl, `${pathType}/ies/Googlebot`, GOOGLEBOT_UA, false],
+							[wwwUrl, `${pathType}/www/Baiduspider`, SPIDER_UA, false]
+						],
+						...(useEdge
+							? [
+									[
+										[
+											iesUrl,
+											`${pathType}/edge/ies/Googlebot`,
+											GOOGLEBOT_UA,
+											true
+										],
+										[
+											wwwUrl,
+											`${pathType}/edge/www/Baiduspider`,
+											SPIDER_UA,
+											true
+										],
+										[iesUrl, `${pathType}/edge/ies/Bingbot`, BINGBOT_UA, true]
+									]
+								]
+							: []),
+						[
+							[iesUrl, `${pathType}/ies/Sogou`, SOGOU_UA, false],
+							[wwwUrl, `${pathType}/www/360Spider`, SPIDER360_UA, false],
+							[iesUrl, `${pathType}/ies/Bingbot`, BINGBOT_UA, false]
+						]
+					]
+
 			for (const batch of batches) {
 				try {
-					return await Promise.any(batch.map(([u, n, ua]) => fetchOne(u, n, ua)))
+					return await Promise.any(
+						batch.map(([u, n, ua, viaEdge]) => fetchOne(u, n, ua, viaEdge))
+					)
 				} catch {
 					// 当前批次全部被拦，切换下一批次
 				}

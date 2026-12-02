@@ -1,0 +1,87 @@
+# Dou 每日自检故障修复与兜底台账
+
+本台账按时间倒序记录历次自检异常的排查过程、根因分类与兜底增强措施。每次排查新异常前，请先查阅本文件，避免重复踩坑并持续完善兜底策略。
+
+---
+
+## 常见故障模式速查（已沉淀兜底规则）
+
+| 平台 | 已知高频坑点 | 现行兜底机制 |
+| --- | --- | --- |
+| **抖音 · 视频** | `aweme/detail` 触发 Argus 403 风控；`_ROUTER_DATA` 下线 `videoInfoRes` | 优先调用 `iesdouyin` `slidesinfo` API，并直接读取 `data_size` 跳过 `HEAD` |
+| **抖音 · 图集** | Vercel 云主机 IP 被 `/note/` 页面拦截；JSON-LD 偶发空 `url_list` | `src/` 解析器双出口 IP 池（Vercel 直连 + Cloudflare `/api/edge-fetch` 受限白名单中继）× 双域名（`iesdouyin`/`douyin`）× 5 蜘蛛 UA 分批竞速 + `slidesinfo`/`detail`/`_ROUTER_DATA` 逐级兜底 + 强制校验 `images.length > 0` |
+| **小红书 · 视频/图集** | AWS/Vercel 云主机 IP 被静默丢包超时（10s×2=20s）；海外 IP 跳转到国际版 `rednote`（`rednotecdn.com` 禁 `HEAD` 返 404）；桌面端偶发触发风控 | 四级多 IP 兜底（Edge-Desktop / Edge-Mobile / Direct-Desktop / Direct-Mobile，Vercel 环境优先走 CF 边缘中继）；`healthCheck.js` `HEAD` 失败/超时均自动降级 `Range GET`；代理白名单包含 `rednotecdn.com` / `rednote.com` |
+| **快手 · 视频/图集** | 页面结构变动，视频地址嵌套层级不固定 | 递归搜索 `window.INIT_STATE` 中含 `mainMvUrls` / 图集字段的对象 |
+| **哔哩哔哩 · 视频** | Cloudflare IP 访问 `m.bilibili.com` 返 `HTTP 412`；视频流防盗链 `403` | Worker 优先调官方 JSON API (`api.bilibili.com/x/web-interface/view`)，遇风控自动回源 Vercel；代理与健康检查自动补 `Referer: https://www.bilibili.com/` |
+| **今日头条 · 视频** | 抓 HTML 只能拿到网页链接而非真实 MP4 | 改用 `m.toutiao.com/i{id}/info/v2/` + Base64 解码 `play_auth_token_v2` 换取 `vod.bytedanceapi.com` 真实 MP4 直链 |
+| **下载代理与 DNS** | 腾讯云 SCF 存在 6MB 响应体硬上限（HTTP 406）；切 Cloudflare DNS 时可能漏同步子域名 | 全面采用 Cloudflare Workers 零缓冲流式转发；切 NS 前核对 `douyin`（Vercel）与 `download`（CF Worker）记录完整 |
+
+---
+
+## 历次故障修复记录
+
+### 2026-12-02 | 抖音 · 图集 & 小红书 · 视频/图集 & 今日头条 · 视频 — 源站单 IP 池受风控/超时与 HEAD 超时未降级修复
+- **自检报错**：
+  - 抖音 · 图集：`抱歉，抖音近期风控比较严，暂时没法解析啦，建议先试试其他平台~`（3989ms）
+  - 小红书 · 视频 / 图集：`timeout of 15000ms exceeded`（15004ms / 15002ms）
+  - 今日头条 · 视频：`媒体直链异常: timeout of 6000ms exceeded`（2223ms）
+- **根因分类**：
+  - 抖音 · 图集 & 小红书 · 视频/图集：`B` — CF Worker 瘦身为纯透传网关后，解析请求全部单一经由 Vercel AWS 香港（`hkg1`）IP 发出：抖音 `/note/` Web WAF 拦截 AWS 机房 IP，小红书对 AWS `hkg1` IP 静默丢包导致 Desktop(10s) + Mobile(10s) = 20.5s 串行超时，超过自检 15s 上限。
+  - 今日头条 · 视频：`C` — 头条解析本身成功返回 `v11-default.365yg.com` MP4 直链，但 `healthCheck.js` 的 `probeHttpResource()` 未给 `axios.head()`（6s）包 `try/catch`，导致跨洋 `HEAD` 偶发超时直接抛错，未能降级走 `Range GET`。
+- **修复与兜底措施**：
+  - 在 `cf-worker/worker.js` 新增极简受限白名单抓取中继 `POST /api/edge-fetch`（校验 `X-Edge-Token` 与 `ALLOWED_FETCH_HOST_SUFFIXES`，不含任何平台解析逻辑），并在 `src/utils/edgeFetch.js` 封装客户端，使 `src/` 单源站解析器重新具备「Vercel 直连 + Cloudflare 边缘」双出口 IP 池能力。
+  - `src/utils/platforms/douyinParser.js`：`tryParseJsonLd` 增量升级为双 IP 池 × 双域名 × 5 蜘蛛 UA 分批竞速，且 `/note/` 路径在 JSON-LD 失败后不再跳过 `slidesinfo` 策略 A，保留全部四级兜底。
+  - `src/utils/platforms/xiaohongshuParser.js`：升级为四级多 IP 兜底链（`Edge-Desktop` / `Edge-Mobile` / `Desktop` / `Mobile`），Vercel 环境优先走边缘中继避免 20s 静默丢包，本地环境保持直连优先、边缘兜底。
+  - `src/utils/healthCheck.js`：`probeHttpResource()` 为 `axios.head()`（8s）增加 `try/catch`，超时或非 2xx 均自动降级 `Range GET`（10s）；解析自检请求超时由 15s 放宽至 20s。
+- **涉及文件**：`cf-worker/worker.js`、`src/utils/edgeFetch.js`、`src/utils/platforms/douyinParser.js`、`src/utils/platforms/xiaohongshuParser.js`、`src/utils/healthCheck.js`、`AGENTS.md`
+- **验证结果**：`npm run lint` 通过；本地 8/8 自检 + 模拟直连超时降级边缘中继 + 模拟 HEAD 超时降级 Range GET 均验证通过，并将在部署后执行线上端到端自检验收。
+
+### 2026-11-24 | 抖音 · 图集 — Cloudflare 节点偶发风控限频，升级四层垫底解析架构
+- **自检报错**：`抱歉，抖音近期风控比较严，暂时没法解析啦，建议先试试其他平台~`
+- **根因分类**：`B` — `www.douyin.com/note/{id}` 对单个 Cloudflare 出口 IP 短时间内连续请求会触发限频（实测第 1 次成功、随后连续失败），且原先仅请求 `www.douyin.com` 单域名、未启用 `iesdouyin.com` 蜘蛛通道，也未给抖音接入 Vercel 香港机房回源兜底。
+- **修复与兜底措施**：
+  - `douyinParser.js` 与 `cf-worker/worker.js` 同步升级 `tryDouyinJsonLd`：采用 **`iesdouyin.com/share/note/{id}/` + `www.douyin.com/note/{id}` 双域名 × 5 蜘蛛 UA（Googlebot / Baiduspider / Sogou / 360Spider / Bingbot）分批并发竞速**，并去除伪造 `Referer` 与假 Cookie。
+  - `cf-worker/worker.js` 为抖音增加回源 Vercel 香港机房（`hkg1`）兜底，双 IP 池互补。
+  - 预留环境变量 `DOUYIN_FALLBACK_API`，支持随时热插拔外部/自建垫底解析服务而无需改代码。
+- **涉及文件**：`src/utils/platforms/douyinParser.js`、`cf-worker/worker.js`
+- **验证结果**：本地与双端校验通过，`iesdouyin` + `douyin` 双域名 5 蜘蛛 UA 均实测返回完整 35 张图。
+
+### 2026-11-23 | 今日头条 · 视频 — 抖音同步到头条的小视频（`from_aweme=1`）解析失败
+- **自检报错**：`无法获取今日头条内容数据`（`m.toutiao.com/i{id}/info/v2/` 返回 `{"data":null,"success":false}`）
+- **根因分类**：`B` — 今日头条 APP 中部分小视频来自抖音同步（重定向 URL 带 `from_aweme=1` / `aweme_sdk_share`），头条原生 `info/v2` 接口无此条目，但抖音 `iesdouyin` `slidesinfo` 接口可直接查询该 `itemId`。
+- **修复与兜底措施**：
+  - 在 `src/utils/platforms/toutiaoParser.js` 与 `cf-worker/worker.js` 中，检测到 `from_aweme=1` / `aweme_sdk_share` 或 `info/v2` 返回空时，自动降级调用抖音解析器（`iesdouyin/share/video/{itemId}/`）并将 `platform` 保持为 `'toutiao'`。
+- **涉及文件**：`src/utils/platforms/toutiaoParser.js`、`cf-worker/worker.js`、`src/utils/examples.js`
+- **验证结果**：`https://m.toutiao.com/is/NxDNuRHwULU/` 解析成功并返回无水印 MP4 直链。
+
+### 2026-11-23 | 抖音 · 图集 & 小红书 · 视频 — 自检 2 项异常排查与兜底增强
+- **自检报错**：
+  - 抖音 · 图集：`未能找到抖音作品数据 (videoId: 7536784766104915238)`
+  - 小红书 · 视频：`媒体直链异常: HTTP 404`
+- **根因分类**：
+  - 抖音 · 图集：`E / B` — 线上已切换至 `https://download.vues.cn/api/parse`（CF Worker，实测 3/3 成功），但 `healthCheck.js` 仍在测 Vercel 本地解析器（美东 IP 被抖音 `/note/` 拦截）。
+  - 小红书 · 视频：`C / D` — Vercel 返回国际版直链 `sns-v28.rednotecdn.com`（阿里云 OSS），该 CDN 禁用 `HEAD` 请求返回 404，但 `Range GET` 正常返回 `206 video/mp4`；同时顺手查出 `cf-worker/worker.js` 代理白名单漏了 `rednotecdn.com`。
+- **修复与兜底措施**：
+  - `healthCheck.js` 默认改为请求线上实际入口 `https://download.vues.cn/api/parse`（保留 `HEALTH_CHECK_LOCAL=1` 本地调试开关）。
+  - `healthCheck.js` 的 `checkMediaUrl()` 在 `HEAD` 失败时自动降级为 `GET + Range: bytes=0-1023` 探测，并自动为 B 站直链补充 `Referer`。
+  - `cf-worker/worker.js` 的 `ALLOWED_HOST_SUFFIXES` 补充 `rednotecdn.com` 与 `rednote.com`，防止小程序代理下载 403。
+- **涉及文件**：`src/utils/healthCheck.js`、`cf-worker/worker.js`、`src/routes/video.js`
+- **验证结果**：`rednotecdn` Range GET 返回 `206 video/mp4`（12.15 MB），抖音图集在 CF Worker 连续 3/3 返回 35 张图，`npm run lint` 全绿通过。
+
+### 2026-11-23 | 基础设施 — GitHub Actions 自检报 `Could not resolve host: douyin.vues.cn`
+- **自检报错**：`curl: (6) Could not resolve host: douyin.vues.cn`
+- **根因分类**：`E` — `vues.cn` DNS 迁移至 Cloudflare 时，自动导入漏掉了 `douyin` 指向 Vercel 的 CNAME 记录（`e06cff41b9a50714.vercel-dns-017.com`），导致全球递归 DNS 返回 NXDOMAIN。
+- **修复与兜底措施**：
+  - 在 Cloudflare DNS 补回 `douyin` 的 CNAME 记录。
+  - 沉淀规则：今后凡变更 DNS/NS，必须用 `1.1.1.1` DoH 逐一核验 `douyin.vues.cn` 和 `download.vues.cn` 的解析与 HTTPS 状态。
+- **涉及文件**：Cloudflare DNS 配置（无代码变更）
+- **验证结果**：`https://douyin.vues.cn/` 与 `/api/records` 恢复 `HTTP/2 200`。
+
+### 2026-11-20 | 抖音 · 视频 & 今日头条 · 视频 — 解析返回空资源或 HTML 网页
+- **自检报错**：抖音 `403 Blocked by ArgusSecurityPlugin` / `url_list` 为空；头条返回 `text/html` 网页。
+- **根因分类**：`B` — 抖音旧详情接口风控升级；头条旧逻辑直接将页面 URL 放入 `url_list`。
+- **修复与兜底措施**：
+  - 抖音新增策略 A：`iesdouyin` `slidesinfo` API，并限制 JSON-LD 仅在 `images.length > 0` 时返回成功。
+  - 今日头条改用 `m.toutiao.com/i{id}/info/v2/` + Base64 解码 `play_auth_token_v2` 获取 `vod.bytedanceapi.com` 真实 MP4 地址。
+- **涉及文件**：`src/utils/platforms/douyinParser.js`、`src/utils/platforms/toutiaoParser.js`、`cf-worker/worker.js`
+- **验证结果**：抖音视频与头条视频均稳定返回真实 `video/mp4` 直链。

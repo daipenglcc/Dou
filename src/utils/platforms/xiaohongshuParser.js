@@ -1,4 +1,5 @@
 const axios = require('axios')
+const { isEdgeFetchEnabled, edgeFetchText } = require('../edgeFetch')
 
 const DESKTOP_HEADERS = {
 	'User-Agent':
@@ -53,16 +54,80 @@ class XiaohongshuParser {
 		const urls = shareUrl.match(/(https?:\/\/[a-zA-Z0-9\-._~:/?#@!$&'()*+,;=%]+)/g)
 		const targetUrl = urls && urls.length > 0 ? urls[0] : shareUrl
 
-		// 2. 双策略抓取：优先桌面端，失败自动降级到移动端 H5（提升云端 IP 穿透成功率）
-		const strategies = [
-			{ name: 'Desktop', headers: DESKTOP_HEADERS },
-			{ name: 'Mobile', headers: MOBILE_HEADERS }
-		]
+		// 2. 四级多 IP 兜底策略（桌面端/移动端 × Cloudflare 边缘中继/源站直连）
+		// Vercel 云主机 IP 易被小红书静默丢包超时，故在 VERCEL 环境下优先走边缘中继，源站直连保留为后备兜底
+		const useEdge = isEdgeFetchEnabled()
+		const strategies =
+			process.env.VERCEL && useEdge
+				? [
+						{
+							name: 'Edge-Desktop',
+							headers: DESKTOP_HEADERS,
+							viaEdge: true,
+							timeoutMs: 7500
+						},
+						{
+							name: 'Edge-Mobile',
+							headers: MOBILE_HEADERS,
+							viaEdge: true,
+							timeoutMs: 7500
+						},
+						{
+							name: 'Desktop',
+							headers: DESKTOP_HEADERS,
+							viaEdge: false,
+							timeoutMs: 5000
+						},
+						{
+							name: 'Mobile',
+							headers: MOBILE_HEADERS,
+							viaEdge: false,
+							timeoutMs: 5000
+						}
+					]
+				: [
+						{
+							name: 'Desktop',
+							headers: DESKTOP_HEADERS,
+							viaEdge: false,
+							timeoutMs: 6000
+						},
+						{
+							name: 'Mobile',
+							headers: MOBILE_HEADERS,
+							viaEdge: false,
+							timeoutMs: 6000
+						},
+						...(useEdge
+							? [
+									{
+										name: 'Edge-Desktop',
+										headers: DESKTOP_HEADERS,
+										viaEdge: true,
+										timeoutMs: 8000
+									},
+									{
+										name: 'Edge-Mobile',
+										headers: MOBILE_HEADERS,
+										viaEdge: true,
+										timeoutMs: 8000
+									}
+								]
+							: [])
+					]
 
 		let lastError = null
 		for (const strategy of strategies) {
 			try {
-				const result = await this.fetchAndParse(targetUrl, strategy.headers, strategy.name)
+				const result = await this.fetchAndParse(
+					targetUrl,
+					strategy.headers,
+					strategy.name,
+					{
+						viaEdge: strategy.viaEdge,
+						timeoutMs: strategy.timeoutMs
+					}
+				)
 				if (result) return result
 			} catch (err) {
 				if (err.isUserFacing) throw err
@@ -75,24 +140,39 @@ class XiaohongshuParser {
 	}
 
 	/**
-	 * 使用指定请求头抓取并解析小红书页面
+	 * 使用指定请求头抓取并解析小红书页面（支持源站直连与 Cloudflare 边缘中继双出口）
 	 */
-	async fetchAndParse(targetUrl, headers, strategyName) {
-		const pageResp = await axios.get(targetUrl, {
-			headers,
-			maxRedirects: 5,
-			timeout: 10000,
-			validateStatus: () => true
-		})
+	async fetchAndParse(
+		targetUrl,
+		headers,
+		strategyName,
+		{ viaEdge = false, timeoutMs = 8000 } = {}
+	) {
+		let status = 0
+		let html = ''
+		let realUrl = targetUrl
 
-		const html = typeof pageResp.data === 'string' ? pageResp.data : ''
-		const realUrl = pageResp.request?.res?.responseUrl || targetUrl
-		console.log(
-			`[XiaohongshuParser] (${strategyName}) status=${pageResp.status} realUrl=${realUrl}`
-		)
+		if (viaEdge) {
+			const edgeResp = await edgeFetchText(targetUrl, { headers, timeoutMs })
+			status = edgeResp.status
+			html = edgeResp.data || ''
+			realUrl = edgeResp.finalUrl || targetUrl
+		} else {
+			const pageResp = await axios.get(targetUrl, {
+				headers,
+				maxRedirects: 5,
+				timeout: timeoutMs,
+				validateStatus: () => true
+			})
+			status = pageResp.status
+			html = typeof pageResp.data === 'string' ? pageResp.data : ''
+			realUrl = pageResp.request?.res?.responseUrl || targetUrl
+		}
 
-		if (pageResp.status >= 400) {
-			throw new Error(`小红书请求被拦截 (HTTP ${pageResp.status})`)
+		console.log(`[XiaohongshuParser] (${strategyName}) status=${status} realUrl=${realUrl}`)
+
+		if (status >= 400) {
+			throw new Error(`小红书请求被拦截 (HTTP ${status})`)
 		}
 
 		if (realUrl.includes('website-login/captcha') || html.includes('安全限制')) {

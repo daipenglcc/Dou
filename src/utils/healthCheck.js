@@ -40,23 +40,27 @@ const TEST_CASES = EXAMPLE_LINKS.map((item) => {
 })
 
 /**
- * 发起 HEAD 探测，若服务端禁用 HEAD（如 403/404/405）则降级用 Range GET 探测前 1KB
+ * 发起 HEAD 探测，若服务端禁用 HEAD（如 403/404/405）或跨洋 HEAD 超时/断连，则降级用 Range GET 探测前 1KB
  */
 async function probeHttpResource(url, headers) {
-	const headResp = await axios.head(url, {
-		headers,
-		maxRedirects: 5,
-		timeout: 6000,
-		validateStatus: () => true
-	})
-	if (headResp.status >= 200 && headResp.status < 300) {
-		return headResp
+	try {
+		const headResp = await axios.head(url, {
+			headers,
+			maxRedirects: 5,
+			timeout: 8000,
+			validateStatus: () => true
+		})
+		if (headResp.status >= 200 && headResp.status < 300) {
+			return headResp
+		}
+	} catch {
+		// HEAD 超时或连接中断时自动降级走 Range GET，避免跨洋单次抖动误报
 	}
 
 	return axios.get(url, {
 		headers: { ...headers, Range: 'bytes=0-1023' },
 		maxRedirects: 5,
-		timeout: 8000,
+		timeout: 10000,
 		responseType: 'arraybuffer',
 		validateStatus: () => true
 	})
@@ -250,7 +254,7 @@ async function parseViaProductionOrLocal(item, processor) {
 		{ shareText: item.url, direct: 1, nocache: 1 },
 		{
 			headers: { 'Content-Type': 'application/json' },
-			timeout: 15000,
+			timeout: 20000,
 			validateStatus: () => true
 		}
 	)
