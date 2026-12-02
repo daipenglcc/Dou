@@ -1,7 +1,7 @@
 const axios = require('axios')
 const PlatformProcessor = require('./platformProcessor')
 const { transporter, MAIL_FROM, REPORT_EMAIL } = require('./mailer')
-const { getPool } = require('./db')
+const { ensureDB } = require('./db')
 const { EXAMPLE_LINKS } = require('./examples')
 const {
 	extractHostname,
@@ -405,7 +405,7 @@ async function checkSingleCase(item, processor) {
  * 查询数据库中近期线上真实触发的未配置降级代理域名（最近 7 天）
  */
 async function fetchRecentReportedFallbackDomains() {
-	const pool = getPool()
+	const pool = await ensureDB()
 	if (!pool) return []
 
 	try {
@@ -693,7 +693,7 @@ async function reportProxyFallbackDomain({
 	const safeUrl = String(url || '').slice(0, 1000)
 
 	let shouldNotify = false
-	const pool = getPool()
+	const pool = await ensureDB()
 
 	if (pool) {
 		try {

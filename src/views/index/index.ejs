@@ -1267,14 +1267,40 @@
 
 		.empty-state {
 			display: flex;
+			flex-direction: column;
 			justify-content: center;
 			align-items: center;
+			gap: 14px;
 			padding-top: 100px;
 		}
 
 		.custom-empty-desc {
 			font-size: 15px;
 			color: var(--on-surface-variant);
+		}
+
+		.records-load-more {
+			display: flex;
+			justify-content: center;
+			align-items: center;
+			padding: 18px 0 8px;
+			font-size: 13px;
+			color: var(--on-surface-variant);
+		}
+
+		.btn-retry {
+			border: none;
+			background: rgba(112, 42, 225, 0.08);
+			color: var(--primary);
+			font-size: 13px;
+			font-weight: 600;
+			padding: 6px 16px;
+			border-radius: 16px;
+			cursor: pointer;
+		}
+
+		.btn-retry:hover {
+			background: rgba(112, 42, 225, 0.14);
 		}
 
 		/* 骨架屏动画 */
@@ -1763,12 +1789,13 @@
 
 				<!-- ── 3. 历史记录页 (pages/records/records) ── -->
 				<div v-if="currentPage === 'records'">
-					<div v-if="isRecordsLoading" class="records-list">
+					<div v-if="isRecordsLoading && records.length === 0" class="records-list">
 						<div v-for="n in 4" :key="n" class="skeleton-card"></div>
 					</div>
 
 					<div v-else-if="records.length === 0" class="empty-state">
-						<div class="custom-empty-desc">暂无解析记录</div>
+						<div class="custom-empty-desc">{{ recordsLoadError ? '加载失败，请重试' : '暂无解析记录' }}</div>
+						<button v-if="recordsLoadError" class="btn-retry" @click="fetchRecords({ reset: true })">重新加载</button>
 					</div>
 
 					<div v-else class="records-list">
@@ -1776,7 +1803,7 @@
 							<div class="record-header">
 								<div class="platform-info">
 									<span class="platform-logo" v-html="svgLogos[item.platform]"></span>
-									<span class="platform-name">{{ formatPlatformName(item.platform) }}</span>
+									<span class="platform-name">{{ item.platform_name || formatPlatformName(item.platform) }}</span>
 								</div>
 								<div class="media-type">
 									<svg class="icon-svg" width="14" height="14" color="#702ae1" viewBox="0 0 24 24">
@@ -1793,6 +1820,13 @@
 								<span class="record-time">{{ formatTime(item.created_at) }}</span>
 								<div class="btn-reparse">重新解析</div>
 							</div>
+						</div>
+
+						<div ref="recordsSentinelRef" class="records-load-more">
+							<span v-if="isRecordsLoadingMore">加载中...</span>
+							<button v-else-if="recordsLoadError" class="btn-retry" @click="fetchRecords({ reset: false })">加载失败，点击重试</button>
+							<button v-else-if="recordsHasMore" class="btn-retry" @click="fetchRecords({ reset: false })">加载更多</button>
+							<span v-else>— 没有更多记录了 —</span>
 						</div>
 					</div>
 				</div>
@@ -1933,7 +1967,7 @@
 		};
 
 		function initApp() {
-			const { createApp, ref, computed, onMounted } = Vue;
+			const { createApp, ref, computed, onMounted, onUnmounted, watch, nextTick } = Vue;
 
 			const app = createApp({
 				setup() {
@@ -1947,9 +1981,17 @@
 					const imageList = ref([]);
 					const allSelected = ref(true);
 
-					// 记录
+					// 记录（分页 + 上拉加载）
+					const RECORDS_PAGE_SIZE = 20;
 					const records = ref([]);
 					const isRecordsLoading = ref(false);
+					const isRecordsLoadingMore = ref(false);
+					const recordsHasMore = ref(true);
+					const recordsLoadError = ref(false);
+					const recordsPage = ref(1);
+					const recordsSentinelRef = ref(null);
+					let recordsReqSeq = 0;
+					let recordsObserver = null;
 
 					// Modal 与 Lightbox & Toast
 					const statModal = ref({ visible: false, title: '', value: '' });
@@ -2460,25 +2502,93 @@
 						}
 					};
 
-					// 获取解析历史 (1:1 匹配 DouMP 提示)
-					const fetchRecords = async () => {
-						isRecordsLoading.value = true;
+					// 分页获取解析历史（支持上拉触底加载更多）
+					const fetchRecords = async ({ reset = true } = {}) => {
+						if (reset) {
+							recordsPage.value = 1;
+							recordsHasMore.value = true;
+							recordsLoadError.value = false;
+							records.value = [];
+							isRecordsLoading.value = true;
+							isRecordsLoadingMore.value = false;
+						} else {
+							if (!recordsHasMore.value || isRecordsLoading.value || isRecordsLoadingMore.value) {
+								return;
+							}
+							recordsLoadError.value = false;
+							isRecordsLoadingMore.value = true;
+						}
+
+						const reqSeq = ++recordsReqSeq;
+						const targetPage = reset ? 1 : recordsPage.value + 1;
 						const openid = getOpenId();
 						try {
-							const res = await fetch(`/api/records?openid=${encodeURIComponent(openid)}`);
+							const res = await fetch(
+								`/api/records?page=${targetPage}&pageSize=${RECORDS_PAGE_SIZE}&openid=${encodeURIComponent(openid)}`
+							);
 							const data = await res.json();
+							if (reqSeq !== recordsReqSeq) return;
 							if (res.ok && data.success) {
-								records.value = data.data || [];
+								const incoming = Array.isArray(data.data) ? data.data : [];
+								if (reset) {
+									records.value = incoming;
+								} else {
+									const existingIds = new Set(records.value.map(r => r.id));
+									const appended = incoming.filter(r => !existingIds.has(r.id));
+									records.value = records.value.concat(appended);
+								}
+								recordsPage.value = targetPage;
+								recordsHasMore.value =
+									typeof data.pagination?.hasMore === 'boolean'
+										? data.pagination.hasMore
+										: incoming.length >= RECORDS_PAGE_SIZE;
+								recordsLoadError.value = false;
 							} else {
-								records.value = [];
+								recordsLoadError.value = true;
 								showToast('获取失败');
 							}
 						} catch (e) {
+							if (reqSeq !== recordsReqSeq) return;
+							recordsLoadError.value = true;
 							showToast('网络错误');
 						} finally {
-							isRecordsLoading.value = false;
+							if (reqSeq === recordsReqSeq) {
+								isRecordsLoading.value = false;
+								isRecordsLoadingMore.value = false;
+							}
 						}
 					};
+
+					const disconnectRecordsObserver = () => {
+						if (recordsObserver) {
+							recordsObserver.disconnect();
+							recordsObserver = null;
+						}
+					};
+
+					const setupRecordsObserver = () => {
+						disconnectRecordsObserver();
+						if (currentPage.value !== 'records' || !recordsSentinelRef.value || typeof IntersectionObserver === 'undefined') {
+							return;
+						}
+						recordsObserver = new IntersectionObserver(
+							(entries) => {
+								if (entries.some(e => e.isIntersecting) && recordsHasMore.value && !recordsLoadError.value) {
+									fetchRecords({ reset: false });
+								}
+							},
+							{ rootMargin: '200px 0px' }
+						);
+						recordsObserver.observe(recordsSentinelRef.value);
+					};
+
+					watch([currentPage, () => records.value.length], () => {
+						nextTick(() => setupRecordsObserver());
+					});
+
+					onUnmounted(() => {
+						disconnectRecordsObserver();
+					});
 
 					const reParse = (url) => {
 						if (!url) return;
@@ -2553,6 +2663,11 @@
 						allSelected,
 						records,
 						isRecordsLoading,
+						isRecordsLoadingMore,
+						recordsHasMore,
+						recordsLoadError,
+						recordsSentinelRef,
+						fetchRecords,
 						statModal,
 						infoModal,
 						lightbox,

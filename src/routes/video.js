@@ -4,7 +4,7 @@ const path = require('path')
 const { Transform } = require('stream')
 const Router = require('koa-router')
 const PlatformProcessor = require('../utils/platformProcessor')
-const { getPool } = require('../utils/db')
+const { ensureDB } = require('../utils/db')
 const {
 	runHealthCheck,
 	runHealthCheckAndNotify,
@@ -222,7 +222,7 @@ router.post('/parse', async (ctx) => {
 		const dbTask = (async () => {
 			if (!openid) return
 			try {
-				const pool = getPool()
+				const pool = await ensureDB()
 				if (pool) {
 					const title = videoInfo.project?.title || videoInfo.project?.desc || ''
 					const platform = videoInfo.platform || 'unknown'
@@ -302,19 +302,32 @@ router.get('/wechat/login', async (ctx) => {
 	}
 })
 
-// GET /api/records — 获取解析记录（自动附带平台中文名与图标）
+// GET /api/records — 分页获取解析记录（默认每页 100 条，支持 ?page=1&pageSize=20 上拉分页）
 router.get('/records', async (ctx) => {
 	try {
-		const pool = getPool()
+		const pool = await ensureDB()
 		if (!pool) {
 			ctx.status = 500
 			ctx.body = { success: false, error: '数据库未连接' }
 			return
 		}
 
+		const DEFAULT_PAGE_SIZE = 100
+		const MAX_PAGE_SIZE = 200
+		const rawPage = parseInt(ctx.query.page, 10)
+		const rawSize = parseInt(ctx.query.pageSize || ctx.query.limit, 10)
+		const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1
+		const pageSize =
+			Number.isInteger(rawSize) && rawSize > 0
+				? Math.min(rawSize, MAX_PAGE_SIZE)
+				: DEFAULT_PAGE_SIZE
+		const offset = (page - 1) * pageSize
+
 		// parse_records.created_at 存的是北京时间墙钟 TIMESTAMP（无时区），直接格式化为带 +08:00 的 ISO-8601
 		// 避免 pg 驱动在 Vercel(UTC) 下误按 UTC 解析并拼上 Z，导致客户端(+8)二次偏移快 8 小时
-		const result = await pool.query(`
+		// 多取 1 条用于准确判断 hasMore，避免全表 COUNT(*) 扫描开销
+		const result = await pool.query(
+			`
 			SELECT
 				id,
 				openid,
@@ -325,8 +338,14 @@ router.get('/records', async (ctx) => {
 				to_char(created_at, 'YYYY-MM-DD"T"HH24:MI:SS"+08:00"') AS created_at
 			FROM parse_records
 			ORDER BY parse_records.created_at DESC, id DESC
-		`)
-		const rows = (result.rows || []).map((row) => {
+			LIMIT $1 OFFSET $2
+		`,
+			[pageSize + 1, offset]
+		)
+
+		const rawRows = result.rows || []
+		const hasMore = rawRows.length > pageSize
+		const rows = rawRows.slice(0, pageSize).map((row) => {
 			const meta = getPlatformMeta(row.platform)
 			return {
 				...row,
@@ -335,7 +354,16 @@ router.get('/records', async (ctx) => {
 			}
 		})
 
-		ctx.body = { success: true, data: rows, message: '获取成功' }
+		ctx.body = {
+			success: true,
+			data: rows,
+			pagination: {
+				page,
+				pageSize,
+				hasMore
+			},
+			message: '获取成功'
+		}
 	} catch (error) {
 		console.error('Failed to get records:', error.message)
 		ctx.status = 500
@@ -353,7 +381,7 @@ router.post('/records', async (ctx) => {
 	}
 
 	try {
-		const pool = getPool()
+		const pool = await ensureDB()
 		if (!pool) {
 			ctx.status = 500
 			ctx.body = { success: false, error: '数据库未连接' }

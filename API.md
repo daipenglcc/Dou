@@ -88,7 +88,7 @@
 
 ## GET `/api/records` & POST `/api/records` — 解析历史记录
 
-- `GET /api/records`：按时间倒序返回解析历史（每条附带 `platform_name` 与 `platform_icon`）；
+- `GET /api/records`：按时间倒序分页返回解析历史（每条附带 `platform_name`、`platform_icon` 与 `+08:00` 时区 `created_at`）。支持 Query `page`（默认 `1`）、`pageSize` / `limit`（默认 `100`，上限 `200`），返回体附带 `pagination: { page, pageSize, hasMore }`；
 - `POST /api/records`：供 Worker 边缘缓存命中时异步上报历史记录。
 
 ## GET `/api/wechat/login` — 微信小程序登录换取 openid
