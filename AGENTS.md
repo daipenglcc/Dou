@@ -62,6 +62,13 @@ cf-worker/worker.js                ← 极简流式代理 + 边缘缓存透传�
 
 `/api/parse` 会自动补齐 `platform_name`、`platform_icon`、`project.direct_flags`、`project.preview_use_proxy`、`project.download_limit_msg` 以及顶层 `config`。
 
+## 解析器多级兜底规范（强制）
+
+1. **逐级降级，全败才报错**：每个平台的每种内容类型（视频 / 图文）均采用「主方案 → 备用方案 1 → 备用方案 2 → …」的多级策略链；前序方案遇到风控、超时、空数据或结构变更时自动切入下一级方案，**只有全部方案均失败**（或明确识别作品已删除/下架/私密并标记 `err.isUserFacing = true`）才对外抛出解析失败。
+2. **增量新增，禁止删除已有有效兜底**：每次分析并修复解析失败时，**严禁删掉现有仍可能生效的兜底链路**；应将新发现的通用解法以增量方式加入策略链（成功率更高的新方案可前置为主方案，原方案顺延降级为下一级备用）。
+3. **只做通用解法**：除确认原示例作品被作者删除/设为私密外，禁止仅换示例链接或针对单条 URL 写特判。
+4. **必须沉淀故障台账**：每次解析故障排查与兜底增强完成后，必须按 `.agents/skills/daily-health-check-fix/SKILL.md` 将根因、新增兜底策略与实测结果追加写入 `.agents/skills/daily-health-check-fix/references/incident-log.md`。
+
 ## 添加新平台的步骤
 
 1. 在 `src/utils/platforms/` 创建 `xxxParser.js`，实现 `parseUrl(shareUrl)`，使用 `getRandomUA()`；
