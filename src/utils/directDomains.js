@@ -52,6 +52,7 @@ const DIRECT_DOMAINS = [
 	// 抖音 / 今日头条（视频）
 	'v3-dy-o.zjcdn.com',
 	'v5-dy-ov-experiment.zjcdn.com',
+	'v5-se-gddgtc-default.365yg.com',
 	'v5-se-jltc-default.365yg.com',
 	'v9-default.365yg.com',
 	'v11-default.365yg.com',
