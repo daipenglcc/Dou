@@ -60,6 +60,7 @@ const DIRECT_DOMAINS = [
 	'p26-sign.douyinpic.com',
 	'p9-sign.douyinpic.com',
 	// 小红书（视频、图集与封面）
+	'sns-video-hw.xhscdn.com',
 	'sns-video-bd.xhscdn.com',
 	'sns-video-v6.xhscdn.com',
 	'sns-img-bd.xhscdn.com',

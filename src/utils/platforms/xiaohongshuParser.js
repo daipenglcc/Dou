@@ -25,10 +25,12 @@ const MOBILE_HEADERS = {
 }
 
 // 小红书原生无水印视频/原图官方 CDN（固定子域名，实测微信 Referer 与 Web CORS 均放行）
+// 实测华为云/阿里云 CDN 在 Vercel 香港与国内双端连通性最好，百度云与 bak 节点并发竞速兜底
 const ORIGIN_VIDEO_CDN_HOSTS = [
-	'sns-video-bd.xhscdn.com',
 	'sns-video-hw.xhscdn.com',
-	'sns-video-al.xhscdn.com'
+	'sns-video-al.xhscdn.com',
+	'sns-video-bd.xhscdn.com',
+	'sns-bak-v1.xhscdn.com'
 ]
 const ORIGIN_IMAGE_CDN_HOST = 'sns-img-bd.xhscdn.com'
 
@@ -227,7 +229,7 @@ class XiaohongshuParser {
 	}
 
 	/**
-	 * 校验 originVideoKey 对应的原生无水印视频直链可用性与精确文件大小
+	 * 并发竞速校验 originVideoKey 对应的原生无水印视频直链（避免单个海外不可达 CDN 串行拖慢超时）
 	 */
 	async probeOriginVideoUrl(originVideoKey) {
 		const cleanKey = String(originVideoKey || '')
@@ -235,29 +237,31 @@ class XiaohongshuParser {
 			.replace(/^\/+/, '')
 		if (!cleanKey) return null
 
-		for (const host of ORIGIN_VIDEO_CDN_HOSTS) {
+		const probeHost = async (host) => {
 			const candidateUrl = `https://${host}/${cleanKey}`
-			try {
-				const resp = await axios.head(candidateUrl, {
-					headers: { 'User-Agent': MOBILE_HEADERS['User-Agent'] },
-					timeout: 3500,
-					validateStatus: () => true
-				})
-				const ct = String(resp.headers['content-type'] || '').toLowerCase()
-				if (resp.status >= 200 && resp.status < 300 && !ct.includes('text/html')) {
-					const len = resp.headers['content-length']
-						? parseInt(resp.headers['content-length'], 10)
-						: null
-					return {
-						url: candidateUrl,
-						size: Number.isFinite(len) && len > 0 ? len : null
-					}
+			const resp = await axios.head(candidateUrl, {
+				headers: { 'User-Agent': MOBILE_HEADERS['User-Agent'] },
+				timeout: 5000,
+				validateStatus: () => true
+			})
+			const ct = String(resp.headers['content-type'] || '').toLowerCase()
+			if (resp.status >= 200 && resp.status < 300 && !ct.includes('text/html')) {
+				const len = resp.headers['content-length']
+					? parseInt(resp.headers['content-length'], 10)
+					: null
+				return {
+					url: candidateUrl,
+					size: Number.isFinite(len) && len > 0 ? len : null
 				}
-			} catch {
-				// 当前 CDN 节点不可用，顺延尝试下一个官方 CDN
 			}
+			throw new Error(`HTTP ${resp.status}`)
 		}
-		return null
+
+		try {
+			return await Promise.any(ORIGIN_VIDEO_CDN_HOSTS.map((host) => probeHost(host)))
+		} catch {
+			return null
+		}
 	}
 
 	/**
