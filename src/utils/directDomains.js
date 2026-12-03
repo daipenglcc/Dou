@@ -62,6 +62,7 @@ const DIRECT_DOMAINS = [
 	// 小红书（视频、图集与封面）
 	'sns-video-v6.xhscdn.com',
 	'sns-webpic-qc.xhscdn.com',
+	'sns-v14.rednotecdn.com',
 	// 快手（视频、图集与封面）
 	'txmov2.a.kwimgs.com',
 	'tymov2.a.kwimgs.com',
@@ -125,6 +126,67 @@ function isDirectDomain(urlOrHost) {
 	return Boolean(h && DIRECT_DOMAIN_SET.has(h))
 }
 
+/**
+ * 当代理上报未携带 platform 时，根据媒体 CDN 域名自动反推所属平台
+ */
+function inferPlatformFromHost(urlOrHost) {
+	const h = extractHostname(urlOrHost)
+	if (!h) return 'unknown'
+	if (/(?:^|\.)(xhscdn\.com|xiaohongshu\.com|rednotecdn\.com|rednote\.com)$/i.test(h)) {
+		return 'xiaohongshu'
+	}
+	if (
+		/(?:^|\.)(kwimgs\.com|yximgs\.com|kuaishou\.com|kwaicdn\.com|chenzhongtech\.com)$/i.test(h)
+	) {
+		return 'kuaishou'
+	}
+	if (ALWAYS_PROXY_HOST_PATTERN.test(h)) {
+		return 'bilibili'
+	}
+	if (
+		/(?:^|\.)(toutiaoimg\.com|toutiaovod\.com|toutiaostatic\.com|toutiao\.com|ixigua\.com)$/i.test(
+			h
+		)
+	) {
+		return 'toutiao'
+	}
+	if (
+		/(?:^|\.)(douyinpic\.com|douyinvod\.com|douyin\.com|iesdouyin\.com|zjcdn\.com|365yg\.com|bytecdn\.com|bytetos\.com|snssdk\.com|amemv\.com)$/i.test(
+			h
+		)
+	) {
+		return 'douyin'
+	}
+	return 'unknown'
+}
+
+/**
+ * 当代理上报未携带 mediaType 时，根据域名与 URL 路径特征自动反推媒体类型（video / image）
+ */
+function inferMediaTypeFromUrl(urlOrHost, rawUrl = '') {
+	const h = extractHostname(urlOrHost || rawUrl)
+	const u = String(rawUrl || urlOrHost || '')
+	if (
+		/\.(mp4|m3u8|flv|mov|webm)(?:[?#]|$)/i.test(u) ||
+		/mime_type=video/i.test(u) ||
+		/\/(?:video|stream)\//i.test(u) ||
+		/^(?:sns-v\d+\.rednotecdn\.com|sns-video-|t[xy]mov\d*\.|v\d+-)/i.test(h) ||
+		/(?:douyinvod|toutiaovod|bilivideo)/i.test(h)
+	) {
+		return 'video'
+	}
+	if (
+		/\.(jpg|jpeg|png|webp|gif|heic|avif)(?:[?#]|$)/i.test(u) ||
+		/\/atlas\/|notes_pre_post|!nd_|!rnh5/i.test(u) ||
+		/(?:douyinpic\.com|sns-webpic|sns-web-i\d+\.rednotecdn\.com|sns-img-|yximgs\.com|toutiaoimg\.com|hdslb\.com)/i.test(
+			h
+		)
+	) {
+		return 'image'
+	}
+	return 'unknown'
+}
+
 const { getPlatformMeta } = require('./mpConfig')
 
 /**
@@ -183,5 +245,7 @@ module.exports = {
 	isAllowedMediaHost,
 	isAlwaysProxyHost,
 	isDirectDomain,
+	inferPlatformFromHost,
+	inferMediaTypeFromUrl,
 	attachDirectFlags
 }

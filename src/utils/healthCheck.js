@@ -7,7 +7,9 @@ const {
 	extractHostname,
 	isAllowedMediaHost,
 	isAlwaysProxyHost,
-	isDirectDomain
+	isDirectDomain,
+	inferPlatformFromHost,
+	inferMediaTypeFromUrl
 } = require('./directDomains')
 
 const WORKER_PARSE_URL = process.env.HEALTH_CHECK_PARSE_URL || 'https://download.vues.cn/api/parse'
@@ -690,8 +692,16 @@ async function reportProxyFallbackDomain({
 
 	const nowMs = Date.now()
 	const { dateTime } = getBeijingTime()
-	const safePlatform = String(platform || 'unknown').slice(0, 50)
-	const safeMediaType = String(mediaType || 'unknown').slice(0, 20)
+	const rawPlatform = String(platform || '').trim()
+	const resolvedPlatform =
+		rawPlatform && rawPlatform !== 'unknown' ? rawPlatform : inferPlatformFromHost(resolvedHost)
+	const rawMediaType = String(mediaType || '').trim()
+	const resolvedMediaType =
+		rawMediaType && rawMediaType !== 'unknown'
+			? rawMediaType
+			: inferMediaTypeFromUrl(resolvedHost, url)
+	const safePlatform = resolvedPlatform.slice(0, 50)
+	const safeMediaType = resolvedMediaType.slice(0, 20)
 	const safeSource = String(source || 'web').slice(0, 30)
 	const safeReason = String(reason || '直连受限降级为代理').slice(0, 300)
 	const safeUrl = String(url || '').slice(0, 1000)
@@ -771,7 +781,7 @@ async function reportProxyFallbackDomain({
 		'',
 		'配置建议：',
 		`1. 微信小程序后台 -> 开发管理 -> 服务器域名 -> downloadFile 合法域名：添加 https://${resolvedHost}`,
-		'2. 同步补充到项目 src/utils/directDomains.js 与 cf-worker/worker.js 的 DIRECT_DOMAINS（同域名 24 小时内仅提醒一次）'
+		'2. 同步补充到项目 src/utils/directDomains.js 的 DIRECT_DOMAINS（同域名 24 小时内仅提醒一次）'
 	].join('\n')
 
 	const html = `
@@ -790,7 +800,7 @@ async function reportProxyFallbackDomain({
 				</tbody>
 			</table>
 			<p style="margin-top:14px;font-size:12px;color:#64748b;">
-				提示：同一域名 24 小时内最多发送 1 封提醒邮件。配置到微信小程序 <code>downloadFile</code> 合法域名后，同步更新 <code>src/utils/directDomains.js</code> 与 <code>cf-worker/worker.js</code> 即可停止该域名提醒。
+				提示：同一域名 24 小时内最多发送 1 封提醒邮件。配置到微信小程序 <code>downloadFile</code> 合法域名后，同步更新 <code>src/utils/directDomains.js</code> 即可停止该域名提醒。
 			</p>
 		</div>
 	`
