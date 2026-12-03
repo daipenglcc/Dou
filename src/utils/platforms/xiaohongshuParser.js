@@ -229,7 +229,7 @@ class XiaohongshuParser {
 	}
 
 	/**
-	 * 优先探测主力固定直连域名 sns-video-hw.xhscdn.com（节省微信小程序 20 个合法域名额度），
+	 * 优先探测主力固定直连域名 sns-video-hw.xhscdn.com（保持直连域名稳定、避免无谓抖动），
 	 * 主力不可达时再并发竞速 al / bd / bak-v1 兜底
 	 */
 	async probeOriginVideoUrl(originVideoKey) {

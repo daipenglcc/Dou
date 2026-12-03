@@ -41,7 +41,7 @@ description: "每日解析自检异常排查、修复、兜底增强与故障台
 | **A. 示例作品失效** | 原作品被删除/下架/设为私密/404 | 确认解析器对其他同平台链接正常后，仅替换 `src/utils/examples.js` 中的示例链接 |
 | **B. 平台风控 / 接口变更** | 403/412/滑块验证/JSON 路径变化 | 在对应 `*Parser.js` 中**增量新增一级通用兜底策略**（多 API 源、多 UA/蜘蛛池、H5/桌面双策略等），保留原有有效链路顺序降级 |
 | **C. CDN 特性 / 校验误报** | 禁 `HEAD` 返回 404/405、需特定 `Referer` | 在 `src/utils/healthCheck.js` 补全探测降级（如 Range GET），并在源站与 Worker 代理层补充对应 `Referer` |
-| **D. 代理白名单 / 直连域名遗漏** | `/api/proxyFile` 返回 403 或下载触发降级告警 | 全新主域名后缀同步加入 `src/utils/directDomains.js` 与 `cf-worker/worker.js` 的 `ALLOWED_HOST_SUFFIXES`；新增精确直连子域名仅加 `src/utils/directDomains.js` 的 `DIRECT_DOMAINS` 并提醒配微信小程序后台 |
+| **D. 代理白名单 / 直连域名遗漏** | `/api/proxyFile` 返回 403 或下载触发降级告警 | 全新主域名后缀同步加入 `src/utils/directDomains.js` 与 `cf-worker/worker.js` 的 `ALLOWED_HOST_SUFFIXES`；新增精确直连子域名仅加 `src/utils/directDomains.js` 的 `DIRECT_DOMAINS` 并提醒配微信小程序后台 `downloadFile` 合法域名（**上限 200 个**，非旧版 20 个） |
 | **E. 基础设施 / DNS / 超时** | `Could not resolve host`、SSL 握手失败、超时 | 检查 Cloudflare DNS 记录（`douyin`、`download`）、Vercel/Worker 部署状态与请求超时配置 |
 
 ### 第三步：实施修复与兜底增强

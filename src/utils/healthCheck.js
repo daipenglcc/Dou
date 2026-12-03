@@ -582,7 +582,7 @@ function buildReportEmail(report) {
 			<div style="margin-top:20px;padding:14px 16px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;">
 				<h3 style="margin:0 0 8px;font-size:15px;color:#92400e;">⚠️ 发现 ${fallbackList.length} 个降级为代理的域名（待配置）</h3>
 				<p style="margin:0 0 10px;font-size:13px;color:#78350f;">
-					可直接复制以下域名配置到微信小程序后台 <strong>downloadFile 合法域名</strong>，并同步补充到 <code>src/utils/directDomains.js</code> 与 <code>cf-worker/worker.js</code> 的 <code>DIRECT_DOMAINS</code>：
+					可直接复制以下域名配置到微信小程序后台 <strong>downloadFile 合法域名</strong>（上限 200 个），并同步补充到 <code>src/utils/directDomains.js</code> 的 <code>DIRECT_DOMAINS</code>：
 				</p>
 				<pre style="margin:0 0 12px;padding:10px 12px;background:#fff;border:1px solid #fcd34d;border-radius:6px;font-size:13px;line-height:1.6;color:#1e293b;overflow-x:auto;">${escapeHtml(fallbackList.map((f) => `https://${f.host}`).join('\n'))}</pre>
 				<table style="width:100%;border-collapse:collapse;font-size:13px;background:#fff;border:1px solid #fde68a;">
@@ -780,7 +780,7 @@ async function reportProxyFallbackDomain({
 		`触发时间: ${dateTime} (北京时间)`,
 		'',
 		'配置建议：',
-		`1. 微信小程序后台 -> 开发管理 -> 服务器域名 -> downloadFile 合法域名：添加 https://${resolvedHost}`,
+		`1. 微信小程序后台 -> 开发管理 -> 服务器域名 -> downloadFile 合法域名（上限 200 个）：添加 https://${resolvedHost}`,
 		'2. 同步补充到项目 src/utils/directDomains.js 的 DIRECT_DOMAINS（同域名 24 小时内仅提醒一次）'
 	].join('\n')
 

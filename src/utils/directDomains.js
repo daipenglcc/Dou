@@ -4,7 +4,9 @@
  * 1. /api/parse 自动据此下发 project.direct_flags 供小程序零硬编码消费
  * 2. 每日自检与线上代理降级告警据此识别“尚未配置的新增 CDN 子域名”
  *
- * 注意：仅在新增全新主域名后缀（ALLOWED_HOST_SUFFIXES）时，需同步更新 cf-worker/worker.js
+ * 注意：
+ * - 微信小程序后台 downloadFile 合法域名上限为 **200 个**（非旧版 20 个），可放心增量收录全部实测支持直连的官方 CDN 子域名
+ * - 仅在新增全新主域名后缀（ALLOWED_HOST_SUFFIXES）时，需同步更新 cf-worker/worker.js
  */
 
 // 允许代理的官方媒体 CDN 主域名后缀（与 cf-worker/worker.js 保持一致，防接口滥用）

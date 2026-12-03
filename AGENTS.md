@@ -88,5 +88,6 @@ PostgreSQL（Neon），由 `src/utils/db.js`（`pg` 连接池，环境变量 `PO
 ## 维护与提交规范
 
 1. 修改解析器、`examples.js`、`directDomains.js`（`DIRECT_DOMAINS`）、`mpConfig.js` 时，**只需改 `src/` 一处，无需同步 `cf-worker/worker.js`**。
-2. 仅当新增**全新平台主域名后缀（`ALLOWED_HOST_SUFFIXES`）**或调整代理转发头/限流规则时，才需要同步更新 `cf-worker/worker.js`。
-3. **中文提交规范**：所有 Git 提交信息（`git commit -m`）必须使用**中文**描述（如 `feat:`、`fix:`、`refactor:`、`perf:`、`chore:`），严禁使用纯英文提交信息。
+2. **微信小程序 `downloadFile` 合法域名上限为 200 个**（强制事实，非旧版 20 个）：凡实测支持直连（微信 Referer 与 Web CORS 放行）的官方 CDN 子域名均可放心增量补充到 `src/utils/directDomains.js` 的 `DIRECT_DOMAINS` 中，严禁误按 20 个上限做删减或提醒。
+3. 仅当新增**全新平台主域名后缀（`ALLOWED_HOST_SUFFIXES`）**或调整代理转发头/限流规则时，才需要同步更新 `cf-worker/worker.js`。
+4. **中文提交规范**：所有 Git 提交信息（`git commit -m`）必须使用**中文**描述（如 `feat:`、`fix:`、`refactor:`、`perf:`、`chore:`），严禁使用纯英文提交信息。
