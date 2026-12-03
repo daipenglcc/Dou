@@ -1,7 +1,7 @@
 const axios = require('axios')
 const PlatformProcessor = require('./platformProcessor')
 const { transporter, MAIL_FROM, REPORT_EMAIL } = require('./mailer')
-const { ensureDB } = require('./db')
+const { getPool, query: dbQuery } = require('./db')
 const { EXAMPLE_LINKS } = require('./examples')
 const {
 	extractHostname,
@@ -411,17 +411,17 @@ async function checkSingleCase(item, processor) {
  * 查询数据库中近期线上真实触发的未配置降级代理域名（最近 7 天）
  */
 async function fetchRecentReportedFallbackDomains() {
-	const pool = await ensureDB()
-	if (!pool) return []
+	if (!getPool()) return []
 
 	try {
-		const res = await pool.query(`
+		const res = await dbQuery(`
 			SELECT host, platform, media_type, source, reason, hit_count, updated_at
 			FROM proxy_fallback_domains
 			WHERE updated_at >= NOW() - INTERVAL '7 days'
 			ORDER BY updated_at DESC
 			LIMIT 50
 		`)
+		if (!res) return []
 		return (res.rows || [])
 			.filter((row) => row.host && !isAlwaysProxyHost(row.host, row.platform))
 			.filter(
@@ -707,19 +707,18 @@ async function reportProxyFallbackDomain({
 	const safeUrl = String(url || '').slice(0, 1000)
 
 	let shouldNotify = false
-	const pool = await ensureDB()
 
-	if (pool) {
+	if (getPool()) {
 		try {
-			const existing = await pool.query(
+			const existing = await dbQuery(
 				'SELECT last_notified_at FROM proxy_fallback_domains WHERE host = $1 LIMIT 1',
 				[resolvedHost]
 			)
-			const lastNotifiedAt = existing.rows?.[0]?.last_notified_at
+			const lastNotifiedAt = existing?.rows?.[0]?.last_notified_at
 			const lastMs = lastNotifiedAt ? new Date(lastNotifiedAt).getTime() : 0
 			shouldNotify = !lastMs || nowMs - lastMs >= FALLBACK_NOTIFY_COOLDOWN_MS
 
-			await pool.query(
+			await dbQuery(
 				`
 				INSERT INTO proxy_fallback_domains
 					(host, platform, media_type, source, reason, sample_url, hit_count, last_notified_at, created_at, updated_at)

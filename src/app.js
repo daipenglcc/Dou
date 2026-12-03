@@ -14,8 +14,10 @@ const app = new Koa()
 app.proxy = true
 const router = new Router()
 
-// 初始化数据库（容错处理，防止 Vercel 无文件写入权限时报错挂掉）
-initDB().catch((e) => console.error('[DB Init Warning]', e.message))
+// 常驻进程启动时初始化表结构与索引；Vercel Serverless 免去冷启动 DDL 往返（查询遇 42P01 自动补建）
+if (!process.env.VERCEL) {
+	initDB().catch((e) => console.error('[DB Init Warning]', e.message))
+}
 
 // 定时任务（仅限长服务环境；Vercel 无常驻进程由 GitHub Actions 触发）
 if (!process.env.VERCEL) {

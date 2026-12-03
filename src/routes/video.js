@@ -4,7 +4,7 @@ const path = require('path')
 const { Transform } = require('stream')
 const Router = require('koa-router')
 const PlatformProcessor = require('../utils/platformProcessor')
-const { ensureDB } = require('../utils/db')
+const { query: dbQuery } = require('../utils/db')
 const {
 	runHealthCheck,
 	runHealthCheckAndNotify,
@@ -222,17 +222,14 @@ router.post('/parse', async (ctx) => {
 		const dbTask = (async () => {
 			if (!openid) return
 			try {
-				const pool = await ensureDB()
-				if (pool) {
-					const title = videoInfo.project?.title || videoInfo.project?.desc || ''
-					const platform = videoInfo.platform || 'unknown'
-					const mediaType = videoInfo.project?.type || 'unknown'
-					const now = getBeijingTimestamp()
-					await pool.query(
-						'INSERT INTO parse_records (openid, platform, media_type, url, title, created_at) VALUES ($1, $2, $3, $4, $5, $6)',
-						[openid, platform, mediaType, inputText, title, now]
-					)
-				}
+				const title = videoInfo.project?.title || videoInfo.project?.desc || ''
+				const platform = videoInfo.platform || 'unknown'
+				const mediaType = videoInfo.project?.type || 'unknown'
+				const now = getBeijingTimestamp()
+				await dbQuery(
+					'INSERT INTO parse_records (openid, platform, media_type, url, title, created_at) VALUES ($1, $2, $3, $4, $5, $6)',
+					[openid, platform, mediaType, inputText, title, now]
+				)
 			} catch (dbError) {
 				console.error('Failed to insert parse record:', dbError.message)
 			}
@@ -305,13 +302,6 @@ router.get('/wechat/login', async (ctx) => {
 // GET /api/records — 分页获取解析记录（默认每页 100 条，支持 ?page=1&pageSize=20 上拉分页）
 router.get('/records', async (ctx) => {
 	try {
-		const pool = await ensureDB()
-		if (!pool) {
-			ctx.status = 500
-			ctx.body = { success: false, error: '数据库未连接' }
-			return
-		}
-
 		const DEFAULT_PAGE_SIZE = 100
 		const MAX_PAGE_SIZE = 200
 		const rawPage = parseInt(ctx.query.page, 10)
@@ -325,8 +315,8 @@ router.get('/records', async (ctx) => {
 
 		// parse_records.created_at 存的是北京时间墙钟 TIMESTAMP（无时区），直接格式化为带 +08:00 的 ISO-8601
 		// 避免 pg 驱动在 Vercel(UTC) 下误按 UTC 解析并拼上 Z，导致客户端(+8)二次偏移快 8 小时
-		// 多取 1 条用于准确判断 hasMore，避免全表 COUNT(*) 扫描开销
-		const result = await pool.query(
+		// 多取 1 条用于准确判断 hasMore，避免全表 COUNT(*) 扫描开销；命中 idx_parse_records_created_id 索引
+		const result = await dbQuery(
 			`
 			SELECT
 				id,
@@ -342,6 +332,11 @@ router.get('/records', async (ctx) => {
 		`,
 			[pageSize + 1, offset]
 		)
+		if (!result) {
+			ctx.status = 500
+			ctx.body = { success: false, error: '数据库未连接' }
+			return
+		}
 
 		const rawRows = result.rows || []
 		const hasMore = rawRows.length > pageSize
@@ -381,18 +376,16 @@ router.post('/records', async (ctx) => {
 	}
 
 	try {
-		const pool = await ensureDB()
-		if (!pool) {
+		const now = getBeijingTimestamp()
+		const result = await dbQuery(
+			'INSERT INTO parse_records (openid, platform, media_type, url, title, created_at) VALUES ($1, $2, $3, $4, $5, $6)',
+			[openid, platform || 'unknown', media_type || 'unknown', url, title || '', now]
+		)
+		if (!result) {
 			ctx.status = 500
 			ctx.body = { success: false, error: '数据库未连接' }
 			return
 		}
-
-		const now = getBeijingTimestamp()
-		await pool.query(
-			'INSERT INTO parse_records (openid, platform, media_type, url, title, created_at) VALUES ($1, $2, $3, $4, $5, $6)',
-			[openid, platform || 'unknown', media_type || 'unknown', url, title || '', now]
-		)
 		ctx.body = { success: true }
 	} catch (error) {
 		console.error('Failed to insert parse record:', error.message)

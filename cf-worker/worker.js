@@ -3,7 +3,7 @@
  *
  * 架构职责（所有解析器、示例、直连白名单、小程序远程配置均收口在主站 src/ 一处维护）：
  *   1. GET /api/proxyFile & /api/download-stream：无 4.5MB 限制的高速流式代理（B 站 + 降级兜底）
- *   2. POST /api/parse & GET /api/examples：边缘缓存 + 透传回源香港主站（douyin.vues.cn）
+ *   2. POST /api/parse、GET /api/examples、GET /api/records（第 1 页）：边缘缓存 + 异步预热 + 透传回源香港主站（douyin.vues.cn）
  *   3. 其他 /api/*：直接透明透传主站，免去双份代码同步维护
  */
 
@@ -50,6 +50,11 @@ const ALLOWED_HOST_SUFFIXES = [
 const BILIBILI_HOST_PATTERN = /bilivideo\.|hdslb\.com|akamaized\.net|bilibili\.com/i
 const DEFAULT_MAX_DOWNLOAD_SIZE_MB = 100
 const REPORTED_FALLBACK_KEYS = new Set()
+const RECORDS_CACHE_TTL_SECONDS = 30
+const RECORDS_WARMUP_COOLDOWN_MS = 60 * 1000
+const DEFAULT_RECORDS_PAGE_SIZE = 20
+const CACHED_RECORDS_PAGE_SIZES = [20, 100]
+let lastRecordsWarmupAt = 0
 
 // 受限边缘抓取中继白名单（仅放行支持平台的网页/接口域名，供主站解析器在云主机 IP 遇风控时切换出口 IP 兜底）
 const DEFAULT_EDGE_FETCH_TOKEN = 'dou-edge-fetch-v1'
@@ -133,6 +138,75 @@ async function readRequestBody(request) {
 		return text ? JSON.parse(text) : {}
 	} catch {
 		return {}
+	}
+}
+
+function buildRecordsCacheKey(page, pageSize) {
+	return new Request(`https://cache.dou.internal/records?page=${page}&pageSize=${pageSize}`, {
+		method: 'GET'
+	})
+}
+
+async function fetchAndCacheRecordsPage(edgeCache, page, pageSize) {
+	const originResp = await fetch(`${ORIGIN}/api/records?page=${page}&pageSize=${pageSize}`, {
+		method: 'GET',
+		headers: { 'User-Agent': DESKTOP_UA }
+	})
+	const respText = await originResp.text()
+	if (edgeCache && originResp.status === 200) {
+		try {
+			const parsed = JSON.parse(respText)
+			if (parsed?.success && Array.isArray(parsed?.data)) {
+				await edgeCache.put(
+					buildRecordsCacheKey(page, pageSize),
+					new Response(respText, {
+						status: 200,
+						headers: {
+							'Content-Type': 'application/json; charset=utf-8',
+							'Cache-Control': `public, max-age=${RECORDS_CACHE_TTL_SECONDS}`
+						}
+					})
+				)
+			}
+		} catch {
+			// ignore
+		}
+	}
+	return { status: originResp.status, body: respText }
+}
+
+async function invalidateRecordsCache(edgeCache) {
+	if (!edgeCache) return
+	await Promise.all(
+		CACHED_RECORDS_PAGE_SIZES.map((size) =>
+			edgeCache.delete(buildRecordsCacheKey(1, size)).catch(() => {})
+		)
+	)
+}
+
+/**
+ * 借首页 /api/examples 请求在后台静默预热记录页第 1 页与 Neon 数据库连接
+ * 1) 独立后台 HTTP 请求，Vercel 必须执行完毕，避免容器响应即冻结导致连接半路挂起
+ * 2) 优先检查边缘缓存是否仍新鲜 + 60s 冷却节流，不拖慢首页、不过度唤醒 Neon
+ */
+async function warmupRecordsPage1(edgeCache) {
+	const now = Date.now()
+	if (now - lastRecordsWarmupAt < RECORDS_WARMUP_COOLDOWN_MS) return
+
+	if (edgeCache) {
+		try {
+			const cached = await edgeCache.match(buildRecordsCacheKey(1, DEFAULT_RECORDS_PAGE_SIZE))
+			if (cached) return
+		} catch {
+			// ignore
+		}
+	}
+
+	lastRecordsWarmupAt = now
+	try {
+		await fetchAndCacheRecordsPage(edgeCache, 1, DEFAULT_RECORDS_PAGE_SIZE)
+	} catch {
+		lastRecordsWarmupAt = 0
 	}
 }
 
@@ -399,7 +473,9 @@ export default {
 													parsed.data.project?.desc ||
 													''
 											})
-										}).catch(() => {})
+										})
+											.catch(() => {})
+											.finally(() => invalidateRecordsCache(edgeCache))
 									)
 								}
 							} catch {
@@ -453,6 +529,10 @@ export default {
 				}
 			}
 
+			if (edgeCache && body.openid && originResp.status === 200 && ctx?.waitUntil) {
+				ctx.waitUntil(invalidateRecordsCache(edgeCache))
+			}
+
 			return new Response(respText, {
 				status: originResp.status,
 				headers: {
@@ -463,9 +543,13 @@ export default {
 			})
 		}
 
-		// 4. 首页示例与小程序远程配置：60 秒边缘缓存 + 透传主站（修改后端最多 1 分钟全网生效）
+		// 4. 首页示例与小程序远程配置：60 秒边缘缓存 + 后台静默预热记录页第 1 页与数据库连接
 		if (pathname === '/api/examples' && request.method === 'GET') {
 			const noCache = String(reqUrl.searchParams.get('nocache')) === '1'
+			if (!noCache && ctx?.waitUntil) {
+				ctx.waitUntil(warmupRecordsPage1(edgeCache))
+			}
+
 			const cacheKey = new Request(`https://cache.dou.internal/examples${reqUrl.search}`, {
 				method: 'GET'
 			})
@@ -494,6 +578,61 @@ export default {
 						new Response(clone.body, { status: 200, headers: cacheHeaders })
 					)
 				)
+			}
+			return originResp
+		}
+
+		// 4.5 解析记录第 1 页：30 秒边缘缓存（忽略 openid 归一化缓存键，写入新记录时自动失效，客户端禁用本地缓存防脏读）
+		if (pathname === '/api/records' && request.method === 'GET') {
+			const noCache = String(reqUrl.searchParams.get('nocache')) === '1'
+			const rawPage = parseInt(reqUrl.searchParams.get('page'), 10)
+			const rawSize = parseInt(
+				reqUrl.searchParams.get('pageSize') || reqUrl.searchParams.get('limit'),
+				10
+			)
+			const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1
+			const pageSize = Number.isInteger(rawSize) && rawSize > 0 ? Math.min(rawSize, 200) : 100
+			const canCache =
+				edgeCache && !noCache && page === 1 && CACHED_RECORDS_PAGE_SIZES.includes(pageSize)
+
+			if (canCache) {
+				const cacheKey = buildRecordsCacheKey(page, pageSize)
+				try {
+					const cached = await edgeCache.match(cacheKey)
+					if (cached) {
+						return new Response(cached.body, {
+							status: 200,
+							headers: {
+								'Content-Type': 'application/json; charset=utf-8',
+								'Cache-Control': 'no-store',
+								'X-Cache': 'HIT',
+								...CORS_HEADERS
+							}
+						})
+					}
+				} catch {
+					// ignore
+				}
+
+				const { status, body } = await fetchAndCacheRecordsPage(edgeCache, page, pageSize)
+				return new Response(body, {
+					status,
+					headers: {
+						'Content-Type': 'application/json; charset=utf-8',
+						'Cache-Control': 'no-store',
+						'X-Cache': 'MISS',
+						...CORS_HEADERS
+					}
+				})
+			}
+
+			return proxyToOrigin(request, reqUrl)
+		}
+
+		if (pathname === '/api/records' && request.method === 'POST') {
+			const originResp = await proxyToOrigin(request, reqUrl)
+			if (edgeCache && originResp.status === 200 && ctx?.waitUntil) {
+				ctx.waitUntil(invalidateRecordsCache(edgeCache))
 			}
 			return originResp
 		}
