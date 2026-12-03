@@ -229,7 +229,8 @@ class XiaohongshuParser {
 	}
 
 	/**
-	 * 并发竞速校验 originVideoKey 对应的原生无水印视频直链（避免单个海外不可达 CDN 串行拖慢超时）
+	 * 优先探测主力固定直连域名 sns-video-hw.xhscdn.com（节省微信小程序 20 个合法域名额度），
+	 * 主力不可达时再并发竞速 al / bd / bak-v1 兜底
 	 */
 	async probeOriginVideoUrl(originVideoKey) {
 		const cleanKey = String(originVideoKey || '')
@@ -237,11 +238,11 @@ class XiaohongshuParser {
 			.replace(/^\/+/, '')
 		if (!cleanKey) return null
 
-		const probeHost = async (host) => {
+		const probeHost = async (host, timeout = 4500) => {
 			const candidateUrl = `https://${host}/${cleanKey}`
 			const resp = await axios.head(candidateUrl, {
 				headers: { 'User-Agent': MOBILE_HEADERS['User-Agent'] },
-				timeout: 5000,
+				timeout,
 				validateStatus: () => true
 			})
 			const ct = String(resp.headers['content-type'] || '').toLowerCase()
@@ -257,8 +258,15 @@ class XiaohongshuParser {
 			throw new Error(`HTTP ${resp.status}`)
 		}
 
+		const [primaryHost, ...backupHosts] = ORIGIN_VIDEO_CDN_HOSTS
 		try {
-			return await Promise.any(ORIGIN_VIDEO_CDN_HOSTS.map((host) => probeHost(host)))
+			return await probeHost(primaryHost, 2500)
+		} catch {
+			// 主力域名偶发不可达，并发竞速其余官方 CDN 兜底
+		}
+
+		try {
+			return await Promise.any(backupHosts.map((host) => probeHost(host, 4500)))
 		} catch {
 			return null
 		}
