@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | **抖音 · 视频** | `aweme/detail` 触发 Argus 403 风控；`_ROUTER_DATA` 下线 `videoInfoRes` | 优先调用 `iesdouyin` `slidesinfo` API，并直接读取 `data_size` 跳过 `HEAD` |
 | **抖音 · 图集** | Vercel 云主机 IP 被 `/note/` 页面拦截；JSON-LD 偶发空 `url_list` | `src/` 解析器双出口 IP 池（Vercel 直连 + Cloudflare `/api/edge-fetch` 受限白名单中继）× 双域名（`iesdouyin`/`douyin`）× 5 蜘蛛 UA 分批竞速 + `slidesinfo`/`detail`/`_ROUTER_DATA` 逐级兜底 + 强制校验 `images.length > 0` |
-| **小红书 · 视频/图集** | Vercel AWS `hkg1` 访问短链 `xhslink.cn` 被静默丢包超时（10s×2=20s），而 CF 边缘直抓落地页易被 `rednote.com` 跳登录墙；海外 IP 返回 `rednotecdn.com`（禁 `HEAD` 返 404） | 短链阶段双出口 302 轻量展开（Vercel 优先走 CF `/api/edge-fetch` `redirect: 'manual'` 200ms 拿 `Location` 真实落地页）+ 落地页四级多 IP 兜底（Desktop / Mobile / Edge-Desktop / Edge-Mobile）；`healthCheck.js` `HEAD` 失败/超时自动降级 `Range GET`；代理白名单包含 `rednotecdn.com` / `rednote.com` |
+| **小红书 · 视频/图集** | Vercel AWS `hkg1` 访问短链 `xhslink.cn` 被静默丢包超时，且 Mobile H5 的 `h264[0]`（`MINI_APP_259`）带小红书 Logo+作者名水印、海外图集 `!rnh5jpg` 带 `rednote` 水印 | 短链双出口 302 展开 + 四级多 IP 落地页抓取（Mobile H5 优先）；视频四级无水印优选（`consumer.originVideoKey` 原生无水印 `sns-video-bd.xhscdn.com` → 无水印 H.264 → 无水印 H.265/AV1 → 原 `MINI_APP_259` 末级兜底，超 100MB 自动降选合规无水印流）；图集优先 `fileId` 拼 `sns-img-bd.xhscdn.com` 无水印原图 |
 | **快手 · 视频/图集** | 页面结构变动，视频地址嵌套层级不固定 | 递归搜索 `window.INIT_STATE` 中含 `mainMvUrls` / 图集字段的对象 |
 | **哔哩哔哩 · 视频** | Cloudflare IP 访问 `m.bilibili.com` 返 `HTTP 412`；视频流防盗链 `403` | Worker 优先调官方 JSON API (`api.bilibili.com/x/web-interface/view`)，遇风控自动回源 Vercel；代理与健康检查自动补 `Referer: https://www.bilibili.com/` |
 | **今日头条 · 视频** | 抓 HTML 只能拿到网页链接而非真实 MP4 | 改用 `m.toutiao.com/i{id}/info/v2/` + Base64 解码 `play_auth_token_v2` 换取 `vod.bytedanceapi.com` 真实 MP4 直链 |
@@ -19,6 +19,18 @@
 ---
 
 ## 历次故障修复记录
+
+### 2026-12-03 | 小红书 · 视频 & 图集 — 去除 `MINI_APP_259` 视频水印与 `rednote` 图集水印，升级四级无水印优选链
+- **问题反馈**：解析 `https://xhslink.cn/o/92OZFNVWhVk` 返回 `sns-v27.rednotecdn.com/..._259.mp4` 带小红书平台 Logo 与作者名水印（同步复查发现海外图集 `!rnh5jpg` 亦带右下角 `rednote` 水印）。
+- **根因分类**：`B` — 此前 `xiaohongshuParser.js` 直接取 `stream.h264[0].masterUrl`，而 Mobile H5 的 `h264[0]` 是专供小程序的带水印流 `MINI_APP_259`（`_259.mp4`），忽略了 Mobile H5 同步返回的原生无水印字段 `video.consumer.originVideoKey`、无水印 `h265` 流（`537`/`520`）及图集原始 `fileId`。
+- **修复与兜底措施**：
+  - `src/utils/platforms/xiaohongshuParser.js`：
+    - 落地页策略调整为 `Mobile → Desktop → Edge-Mobile → Edge-Desktop`（Mobile H5 同时返回 `consumer.originVideoKey` 与无水印 `h265`，且 Vercel 线上直连穿透率最高，保留全部四级策略）；
+    - 新增四级无水印视频优选链 `resolveBestVideoUrl()`：**① `originVideoKey` 拼装 `sns-video-bd/hw/al.xhscdn.com` 原生无水印 MP4（超过后端 `MAX_DOWNLOAD_SIZE_MB` 时自动改选体积合规的无水印转码流）→ ② 无水印 H.264（排除 `MINI_APP_259`）→ ③ 无水印 H.265/AV1（`537`/`520`）→ ④ 保留原 `MINI_APP_259` / `video.url` 作为末级兜底**；
+    - 图集与封面新增 `buildWatermarkFreeImageUrl()`，优先提取 `fileId` 拼装 `https://sns-img-bd.xhscdn.com/${fileId}?imageView2/2/w/0/format/jpg` 无水印原图，缺失时回退原链接。
+  - `src/utils/directDomains.js`：补充 `sns-video-bd.xhscdn.com` 与 `sns-img-bd.xhscdn.com` 两个固定无水印直连域名。
+- **涉及文件**：`src/utils/platforms/xiaohongshuParser.js`、`src/utils/directDomains.js`
+- **验证结果**：`npm run lint` 通过；抽帧目视核验 `originVideoKey`、`537`、`520` 及 `sns-img-bd.xhscdn.com` 原图均 100% 无水印，92OZFNVWhVk 返回 45.14MB 原生无水印直链，3kg7wxaSFW7（原片 256MB）自动降选 9.52MB 无水印流，1biSEj1qpIB 返回 4 张无水印原图。
 
 ### 2026-12-02 | 抖音 · 图集 & 小红书 · 视频/图集 & 今日头条 · 视频 — 源站单 IP 池受风控/超时与 HEAD 超时未降级修复
 - **自检报错**：

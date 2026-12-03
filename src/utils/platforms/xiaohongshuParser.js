@@ -1,6 +1,7 @@
 const axios = require('axios')
 const { resolveRedirectUrl } = require('../resolveRedirect')
 const { isEdgeFetchEnabled, edgeFetchText, edgeResolveRedirectUrl } = require('../edgeFetch')
+const { getDownloadConfig } = require('../directDomains')
 
 const DESKTOP_HEADERS = {
 	'User-Agent':
@@ -23,6 +24,14 @@ const MOBILE_HEADERS = {
 	'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8'
 }
 
+// 小红书原生无水印视频/原图官方 CDN（固定子域名，实测微信 Referer 与 Web CORS 均放行）
+const ORIGIN_VIDEO_CDN_HOSTS = [
+	'sns-video-bd.xhscdn.com',
+	'sns-video-hw.xhscdn.com',
+	'sns-video-al.xhscdn.com'
+]
+const ORIGIN_IMAGE_CDN_HOST = 'sns-img-bd.xhscdn.com'
+
 /**
  * 解析小红书计数字符串（支持 "3,607"、"32.1K"、"1.2万" 等格式）
  */
@@ -37,6 +46,67 @@ function parseCount(val) {
 		return Math.round(parseFloat(str) * 1000) || 0
 	}
 	return parseInt(str, 10) || 0
+}
+
+/**
+ * 识别小红书带水印转码流（MINI_APP_259，含作者名与小红书 Logo 水印），降级为最后兜底
+ */
+function isWatermarkedStream(item) {
+	if (!item) return false
+	const desc = String(item.streamDesc || '')
+	const url = String(item.masterUrl || item.backupUrls?.[0] || item.backupUrl?.[0] || '')
+	return (
+		Number(item.streamType) === 259 ||
+		/MINI_APP_259/i.test(desc) ||
+		/_259\.mp4(?:[?#]|$)/i.test(url)
+	)
+}
+
+/**
+ * 提取转码流条目中的 HTTPS 地址与字节数
+ */
+function normalizeStreamCandidate(item) {
+	if (!item) return null
+	const raw = item.masterUrl || item.backupUrls?.[0] || item.backupUrl?.[0] || ''
+	if (!raw) return null
+	const size = typeof item.size === 'number' && item.size > 0 ? item.size : null
+	return {
+		url: String(raw).replace(/^http:/, 'https:'),
+		size,
+		watermarked: isWatermarkedStream(item)
+	}
+}
+
+/**
+ * 从小红书图片对象中提取原始 fileId（用于拼装完全无水印原图链接，绕过 rednote/小红书 水印样式后缀）
+ */
+function extractImageFileId(img) {
+	if (!img || typeof img !== 'object') return ''
+	const directId = String(img.fileId || img.traceId || '')
+		.trim()
+		.replace(/^\/+/, '')
+	if (directId) return directId
+
+	const rawUrl = img.urlDefault || img.url || img.urlPre || img.infoList?.[0]?.url || ''
+	if (!rawUrl) return ''
+	try {
+		const pathname = new URL(rawUrl).pathname.replace(/^\/+/, '').split('!')[0]
+		return pathname.replace(/^\d{12}\/[0-9a-f]{16,}\//i, '')
+	} catch {
+		return ''
+	}
+}
+
+/**
+ * 优先构造小红书无水印原图 URL，失败或缺失 fileId 时回退原始链接
+ */
+function buildWatermarkFreeImageUrl(img) {
+	const fileId = extractImageFileId(img)
+	if (fileId) {
+		return `https://${ORIGIN_IMAGE_CDN_HOST}/${fileId}?imageView2/2/w/0/format/jpg`
+	}
+	const fallback = img?.urlDefault || img?.urlPre || img?.url || img?.infoList?.[0]?.url || ''
+	return fallback ? fallback.replace(/^http:/, 'https:') : ''
 }
 
 /**
@@ -56,33 +126,32 @@ class XiaohongshuParser {
 		const rawUrl = urls && urls.length > 0 ? urls[0] : shareUrl
 		const targetUrl = await this.resolveShortUrl(rawUrl)
 
-		// 2. 四级多 IP 兜底策略（源站 Desktop/Mobile 直连优先 + Cloudflare 边缘 Desktop/Mobile 双重兜底）
-		// 实测：展开短链后的 xiaohongshu.com/discovery/item 落地页在 Vercel 香港节点可 1~2s 直连穿透，而 CF 边缘易被 rednote 跳登录页
+		// 2. 四级多 IP 兜底策略（Mobile H5 优先：包含无水印 originVideoKey 与 h265 无水印流，且 Vercel 香港节点可直连穿透）
 		const useEdge = isEdgeFetchEnabled()
 		const strategies = [
-			{
-				name: 'Desktop',
-				headers: DESKTOP_HEADERS,
-				viaEdge: false,
-				timeoutMs: 8000
-			},
 			{
 				name: 'Mobile',
 				headers: MOBILE_HEADERS,
 				viaEdge: false,
 				timeoutMs: 8000
 			},
+			{
+				name: 'Desktop',
+				headers: DESKTOP_HEADERS,
+				viaEdge: false,
+				timeoutMs: 8000
+			},
 			...(useEdge
 				? [
 						{
-							name: 'Edge-Desktop',
-							headers: DESKTOP_HEADERS,
+							name: 'Edge-Mobile',
+							headers: MOBILE_HEADERS,
 							viaEdge: true,
 							timeoutMs: 8000
 						},
 						{
-							name: 'Edge-Mobile',
-							headers: MOBILE_HEADERS,
+							name: 'Edge-Desktop',
+							headers: DESKTOP_HEADERS,
 							viaEdge: true,
 							timeoutMs: 8000
 						}
@@ -155,6 +224,122 @@ class XiaohongshuParser {
 		}
 
 		return rawUrl
+	}
+
+	/**
+	 * 校验 originVideoKey 对应的原生无水印视频直链可用性与精确文件大小
+	 */
+	async probeOriginVideoUrl(originVideoKey) {
+		const cleanKey = String(originVideoKey || '')
+			.trim()
+			.replace(/^\/+/, '')
+		if (!cleanKey) return null
+
+		for (const host of ORIGIN_VIDEO_CDN_HOSTS) {
+			const candidateUrl = `https://${host}/${cleanKey}`
+			try {
+				const resp = await axios.head(candidateUrl, {
+					headers: { 'User-Agent': MOBILE_HEADERS['User-Agent'] },
+					timeout: 3500,
+					validateStatus: () => true
+				})
+				const ct = String(resp.headers['content-type'] || '').toLowerCase()
+				if (resp.status >= 200 && resp.status < 300 && !ct.includes('text/html')) {
+					const len = resp.headers['content-length']
+						? parseInt(resp.headers['content-length'], 10)
+						: null
+					return {
+						url: candidateUrl,
+						size: Number.isFinite(len) && len > 0 ? len : null
+					}
+				}
+			} catch {
+				// 当前 CDN 节点不可用，顺延尝试下一个官方 CDN
+			}
+		}
+		return null
+	}
+
+	/**
+	 * 四级无水印视频地址优选链：
+	 * 1. consumer.originVideoKey 原生无水印原画 MP4（若超过单文件下载上限则自动优先改选体积合适的无水印转码流）
+	 * 2. 无水印 H.264 转码流（排除 MINI_APP_259 带水印流，如 Desktop _258.mp4）
+	 * 3. 无水印 H.265 / AV1 转码流（如 Mobile MP4_WEB_537_h5 / X265_MP4_WEB_520_h5）
+	 * 4. 兜底流（保留原有 MINI_APP_259 / video.url，保证永不解析失败）
+	 */
+	async resolveBestVideoUrl(videoObj) {
+		const mediaStream = videoObj?.media?.stream || {}
+		const h264Candidates = (mediaStream.h264 || [])
+			.map(normalizeStreamCandidate)
+			.filter(Boolean)
+		const otherCandidates = [...(mediaStream.h265 || []), ...(mediaStream.av1 || [])]
+			.map(normalizeStreamCandidate)
+			.filter(Boolean)
+
+		const cleanH264 = h264Candidates.filter((c) => !c.watermarked)
+		const cleanOther = otherCandidates.filter((c) => !c.watermarked)
+		const fallbackList = [
+			...h264Candidates.filter((c) => c.watermarked),
+			...otherCandidates.filter((c) => c.watermarked)
+		]
+		if (videoObj?.url) {
+			fallbackList.push({
+				url: String(videoObj.url).replace(/^http:/, 'https:'),
+				size: null,
+				watermarked: true
+			})
+		}
+
+		const { maxDownloadSizeBytes } = getDownloadConfig()
+		const withinLimit = (item) =>
+			!maxDownloadSizeBytes || !item.size || item.size <= maxDownloadSizeBytes
+
+		// 策略 1：优先获取 originVideoKey 原生完全无水印直链
+		const originKey = videoObj?.consumer?.originVideoKey
+		let oversizedOrigin = null
+		if (originKey) {
+			const originRes = await this.probeOriginVideoUrl(originKey)
+			if (originRes) {
+				if (withinLimit(originRes)) {
+					console.log(
+						'[XiaohongshuParser] 命中原生无水印视频 originVideoKey:',
+						originRes.url
+					)
+					return originRes
+				}
+				console.log(
+					`[XiaohongshuParser] originVideoKey 原片体积过大 (${originRes.size}B > ${maxDownloadSizeBytes}B)，优先改选合规体积的无水印转码流`
+				)
+				oversizedOrigin = originRes
+			}
+		}
+
+		// 策略 2：无水印 H.264 转码流（优先合规体积）
+		const bestCleanH264 = cleanH264.find(withinLimit) || cleanH264[0]
+		if (bestCleanH264) {
+			console.log('[XiaohongshuParser] 命中无水印 H.264 流:', bestCleanH264.url)
+			return bestCleanH264
+		}
+
+		// 策略 3：无水印 H.265 / AV1 转码流（Mobile H5 如 537 / 520，实测无水印且体积小）
+		const bestCleanOther = cleanOther.find(withinLimit) || cleanOther[0]
+		if (bestCleanOther) {
+			console.log('[XiaohongshuParser] 命中无水印 H.265/AV1 流:', bestCleanOther.url)
+			return bestCleanOther
+		}
+
+		// 若原片可用但之前因超限被暂存且无更小无水印流，仍优先返回无水印原片
+		if (oversizedOrigin) {
+			return oversizedOrigin
+		}
+
+		// 策略 4：最后兜底（保留原有 MINI_APP_259 等流，确保不解析失败）
+		if (fallbackList.length > 0) {
+			console.log('[XiaohongshuParser] 降级使用兜底视频流:', fallbackList[0].url)
+			return fallbackList[0]
+		}
+
+		return null
 	}
 
 	/**
@@ -276,12 +461,12 @@ class XiaohongshuParser {
 	}
 
 	/**
-	 * 解析小红书笔记数据
+	 * 解析小红书笔记数据（优先提取完全无水印视频与原图，保留带水印流作为末级兜底）
 	 * @param {Object} noteData - 笔记数据
 	 * @param {string} noteId - 笔记ID
-	 * @returns {Object} 格式化的笔记信息
+	 * @returns {Promise<Object>} 格式化的笔记信息
 	 */
-	parseNoteData(noteData, noteId) {
+	async parseNoteData(noteData, noteId) {
 		const title = noteData.title || noteData.desc || `xiaohongshu_${noteId}`
 		const cleanTitle = title.replace(/[\\/:*?"<>|]/g, '_')
 
@@ -289,40 +474,30 @@ class XiaohongshuParser {
 		const isVideo = noteData.type === 'video' || (noteData.video && noteData.video.media)
 
 		let videoUrl = null
+		let videoSize = null
 		let coverImg = []
 		let allImg = []
 
 		if (isVideo && noteData.video) {
-			const mediaStream = noteData.video.media?.stream
-			const streamList = mediaStream?.h264 || mediaStream?.h265 || mediaStream?.av1
-			if (streamList && streamList.length > 0) {
-				videoUrl = streamList[0].masterUrl || streamList[0].backupUrl?.[0]
-			} else if (noteData.video.url) {
-				videoUrl = noteData.video.url
-			}
-			if (videoUrl) {
-				videoUrl = videoUrl.replace(/^http:/, 'https:')
+			const bestVideo = await this.resolveBestVideoUrl(noteData.video)
+			if (bestVideo) {
+				videoUrl = bestVideo.url
+				videoSize = bestVideo.size
 			}
 			const firstImg = noteData.imageList?.[0]
-			const rawCover =
-				firstImg?.urlDefault ||
-				firstImg?.urlPre ||
-				firstImg?.url ||
-				firstImg?.infoList?.[0]?.url ||
-				noteData.cover?.url ||
-				''
-			if (rawCover) {
-				coverImg = [rawCover.replace(/^http:/, 'https:')]
+			const cleanCover = firstImg
+				? buildWatermarkFreeImageUrl(firstImg)
+				: noteData.cover?.url
+					? noteData.cover.url.replace(/^http:/, 'https:')
+					: ''
+			if (cleanCover) {
+				coverImg = [cleanCover]
 			}
 		} else {
-			// 图文类型
+			// 图文类型：优先通过 fileId 拼装完全无水印原图，缺失时自动回退原始链接
 			if (noteData.imageList && noteData.imageList.length > 0) {
 				allImg = noteData.imageList
-					.map((img) => {
-						const url =
-							img.urlDefault || img.urlPre || img.url || img.infoList?.[0]?.url || ''
-						return url.replace(/^http:/, 'https:')
-					})
+					.map((img) => buildWatermarkFreeImageUrl(img))
 					.filter(Boolean)
 			}
 			if (allImg.length > 0) {
@@ -346,7 +521,8 @@ class XiaohongshuParser {
 				desc: noteData.desc || '',
 				type: isVideo ? 'video' : 'image',
 				cover: coverImg.length > 0 ? coverImg[0] : '',
-				url_list: urlList
+				url_list: urlList,
+				...(isVideo && videoSize ? { size_list: [videoSize] } : {})
 			},
 			// 作者信息
 			author: {
