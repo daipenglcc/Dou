@@ -63,6 +63,7 @@ const DIRECT_DOMAINS = [
 	'sns-video-hw.xhscdn.com',
 	'sns-video-bd.xhscdn.com',
 	'sns-video-v6.xhscdn.com',
+	'sns-bak-v1.xhscdn.com',
 	'sns-img-bd.xhscdn.com',
 	'sns-webpic-qc.xhscdn.com',
 	'sns-v14.rednotecdn.com',
@@ -172,8 +173,8 @@ function inferMediaTypeFromUrl(urlOrHost, rawUrl = '') {
 	if (
 		/\.(mp4|m3u8|flv|mov|webm)(?:[?#]|$)/i.test(u) ||
 		/mime_type=video/i.test(u) ||
-		/\/(?:video|stream)\//i.test(u) ||
-		/^(?:sns-v\d+\.rednotecdn\.com|sns-video-|t[xy]mov\d*\.|v\d+-)/i.test(h) ||
+		/\/(?:video|stream|pre_post)\//i.test(u) ||
+		/^(?:sns-v\d+\.rednotecdn\.com|sns-video-|sns-bak-v\d+\.|t[xy]mov\d*\.|v\d+-)/i.test(h) ||
 		/(?:douyinvod|toutiaovod|bilivideo)/i.test(h)
 	) {
 		return 'video'
