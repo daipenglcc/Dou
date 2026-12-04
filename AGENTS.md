@@ -33,7 +33,7 @@ npm run lint    # ESLint 检查并自动修复
 ## 项目结构
 
 ```
-src/app.js                         ← Koa 入口、静态资源与定时任务（非 Vercel 环境）
+src/app.js                         ← Koa 入口与静态资源
 src/routes/video.js                ← 所有 API 路由（解析/代理/配置/记录/微信登录/自检）
 src/utils/platformProcessor.js     ← 调度层：域名识别 → 策略分发
 src/utils/platforms/*Parser.js     ← 各平台解析器，统一输出结构

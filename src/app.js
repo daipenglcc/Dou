@@ -5,10 +5,7 @@ const bodyParser = require('koa-bodyparser')
 const views = require('koa-views')
 const path = require('path')
 const videoRouter = require('./routes/video')
-
-const cron = require('node-cron')
 const { initDB } = require('./utils/db')
-const { runHealthCheckAndNotify } = require('./utils/healthCheck')
 
 const app = new Koa()
 app.proxy = true
@@ -17,18 +14,6 @@ const router = new Router()
 // 常驻进程启动时初始化表结构与索引；Vercel Serverless 免去冷启动 DDL 往返（查询遇 42P01 自动补建）
 if (!process.env.VERCEL) {
 	initDB().catch((e) => console.error('[DB Init Warning]', e.message))
-}
-
-// 定时任务（仅限长服务环境；Vercel 无常驻进程由 GitHub Actions 触发）
-if (!process.env.VERCEL) {
-	// 每天下午 15:00 自动自检各平台解析并发送日志到邮箱
-	cron.schedule(
-		'0 15 * * *',
-		() => runHealthCheckAndNotify().catch((e) => console.error('[healthCheck]', e.message)),
-		{
-			timezone: 'Asia/Shanghai'
-		}
-	)
 }
 
 // 配置模板引擎
