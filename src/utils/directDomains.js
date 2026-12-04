@@ -54,8 +54,10 @@ const DIRECT_DOMAINS = [
 	'v5-dy-ov-experiment.zjcdn.com',
 	'v5-se-gddgtc-default.365yg.com',
 	'v5-se-jltc-default.365yg.com',
+	'v5-default.365yg.com',
 	'v9-default.365yg.com',
 	'v11-default.365yg.com',
+	'v13-default.365yg.com',
 	'v26-default.365yg.com',
 	// 抖音 / 今日头条（图集与封面）
 	'p3-pc-sign.douyinpic.com',
