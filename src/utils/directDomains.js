@@ -65,6 +65,7 @@ const DIRECT_DOMAINS = [
 	'v26-default.365yg.com',
 	// 抖音 / 今日头条（图集与封面）
 	'p3-pc-sign.douyinpic.com',
+	'p5-ex-gddgtc-sign.douyinpic.com',
 	'p9-pc-sign.douyinpic.com',
 	'p26-sign.douyinpic.com',
 	'p9-sign.douyinpic.com',
