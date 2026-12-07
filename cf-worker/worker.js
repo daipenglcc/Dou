@@ -52,9 +52,11 @@ const DEFAULT_MAX_DOWNLOAD_SIZE_MB = 100
 const REPORTED_FALLBACK_KEYS = new Set()
 const RECORDS_CACHE_TTL_SECONDS = 30
 const RECORDS_WARMUP_COOLDOWN_MS = 60 * 1000
+const ORIGIN_WARMUP_COOLDOWN_MS = 90 * 1000
 const DEFAULT_RECORDS_PAGE_SIZE = 20
 const CACHED_RECORDS_PAGE_SIZES = [20, 100]
 let lastRecordsWarmupAt = 0
+let lastOriginWarmupAt = 0
 
 // 受限边缘抓取中继白名单（仅放行支持平台的网页/接口域名，供主站解析器在云主机 IP 遇风控时切换出口 IP 兜底）
 const DEFAULT_EDGE_FETCH_TOKEN = 'dou-edge-fetch-v1'
@@ -185,12 +187,46 @@ async function invalidateRecordsCache(edgeCache) {
 }
 
 /**
- * 借首页 /api/examples 请求在后台静默预热记录页第 1 页与 Neon 数据库连接
- * 1) 独立后台 HTTP 请求，Vercel 必须执行完毕，避免容器响应即冻结导致连接半路挂起
- * 2) 优先检查边缘缓存是否仍新鲜 + 60s 冷却节流，不拖慢首页、不过度唤醒 Neon
+ * 异步上报解析记录并清理第 1 页边缘缓存（解析命中与未命中共用，避免写库阻塞响应）
  */
-async function warmupRecordsPage1(edgeCache) {
+function recordParseInBackground(ctx, edgeCache, { openid, inputText, parsedData }) {
+	if (!openid || !parsedData || !ctx?.waitUntil) return
+	ctx.waitUntil(
+		fetch(`${ORIGIN}/api/records`, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({
+				openid,
+				platform: parsedData.platform || 'unknown',
+				media_type: parsedData.project?.type || 'unknown',
+				url: inputText,
+				title: parsedData.project?.title || parsedData.project?.desc || ''
+			})
+		})
+			.catch(() => {})
+			.finally(() => invalidateRecordsCache(edgeCache))
+	)
+}
+
+/**
+ * 借首页 /api/examples 请求在后台分步预热：
+ * 1) 先发 1ms 轻量 /api/direct-domains 瞬间拉热并释放 Vercel 容器（不碰 Neon），降低用户进首页秒点解析撞冷启动概率
+ * 2) 再按需预热记录页第 1 页（复用刚拉热的容器，缓存新鲜或冷却内直接跳过，不过度唤醒 Neon）
+ */
+async function warmupOriginAndRecords(edgeCache) {
 	const now = Date.now()
+	if (now - lastOriginWarmupAt >= ORIGIN_WARMUP_COOLDOWN_MS) {
+		lastOriginWarmupAt = now
+		try {
+			await fetch(`${ORIGIN}/api/direct-domains`, {
+				method: 'GET',
+				headers: { 'User-Agent': DESKTOP_UA }
+			})
+		} catch {
+			lastOriginWarmupAt = 0
+		}
+	}
+
 	if (now - lastRecordsWarmupAt < RECORDS_WARMUP_COOLDOWN_MS) return
 
 	if (edgeCache) {
@@ -459,24 +495,11 @@ export default {
 							try {
 								const parsed = JSON.parse(cachedText)
 								if (parsed?.data) {
-									ctx.waitUntil(
-										fetch(`${ORIGIN}/api/records`, {
-											method: 'POST',
-											headers: { 'Content-Type': 'application/json' },
-											body: JSON.stringify({
-												openid: body.openid,
-												platform: parsed.data.platform || 'unknown',
-												media_type: parsed.data.project?.type || 'unknown',
-												url: inputText,
-												title:
-													parsed.data.project?.title ||
-													parsed.data.project?.desc ||
-													''
-											})
-										})
-											.catch(() => {})
-											.finally(() => invalidateRecordsCache(edgeCache))
-									)
+									recordParseInBackground(ctx, edgeCache, {
+										openid: body.openid,
+										inputText,
+										parsedData: parsed.data
+									})
 								}
 							} catch {
 								// ignore
@@ -496,41 +519,48 @@ export default {
 				}
 			}
 
+			// 有 ctx.waitUntil 时，源站跳过同步写库，解析完立即响应并在后台异步落库（彻底消除 Neon 休眠对首次解析的阻塞）
+			const deferRecordWrite = Boolean(body.openid && ctx?.waitUntil)
 			const originResp = await fetch(`${ORIGIN}/api/parse`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({
 					shareText: inputText,
-					openid: body.openid || '',
+					openid: deferRecordWrite ? '' : body.openid || '',
 					direct: isDirect ? 1 : 0
 				})
 			})
 			const respText = await originResp.text()
 
-			if (edgeCache && cacheKey && !noCache && originResp.status === 200 && ctx?.waitUntil) {
+			if (originResp.status === 200 && ctx?.waitUntil) {
 				try {
 					const parsed = JSON.parse(respText)
 					if (parsed?.success && parsed?.data) {
-						ctx.waitUntil(
-							edgeCache.put(
-								cacheKey,
-								new Response(respText, {
-									status: 200,
-									headers: {
-										'Content-Type': 'application/json; charset=utf-8',
-										'Cache-Control': 'public, max-age=300'
-									}
-								})
+						if (edgeCache && cacheKey && !noCache) {
+							ctx.waitUntil(
+								edgeCache.put(
+									cacheKey,
+									new Response(respText, {
+										status: 200,
+										headers: {
+											'Content-Type': 'application/json; charset=utf-8',
+											'Cache-Control': 'public, max-age=300'
+										}
+									})
+								)
 							)
-						)
+						}
+						if (deferRecordWrite) {
+							recordParseInBackground(ctx, edgeCache, {
+								openid: body.openid,
+								inputText,
+								parsedData: parsed.data
+							})
+						}
 					}
 				} catch {
 					// ignore
 				}
-			}
-
-			if (edgeCache && body.openid && originResp.status === 200 && ctx?.waitUntil) {
-				ctx.waitUntil(invalidateRecordsCache(edgeCache))
 			}
 
 			return new Response(respText, {
@@ -543,11 +573,11 @@ export default {
 			})
 		}
 
-		// 4. 首页示例与小程序远程配置：60 秒边缘缓存 + 后台静默预热记录页第 1 页与数据库连接
+		// 4. 首页示例与小程序远程配置：60 秒边缘缓存 + 后台轻量预热 Vercel 与记录页第 1 页
 		if (pathname === '/api/examples' && request.method === 'GET') {
 			const noCache = String(reqUrl.searchParams.get('nocache')) === '1'
 			if (!noCache && ctx?.waitUntil) {
-				ctx.waitUntil(warmupRecordsPage1(edgeCache))
+				ctx.waitUntil(warmupOriginAndRecords(edgeCache))
 			}
 
 			const cacheKey = new Request(`https://cache.dou.internal/examples${reqUrl.search}`, {

@@ -15,14 +15,19 @@ class ToutiaoParser {
 	 * @returns {Object} 视频信息
 	 */
 	async parseUrl(shareUrl) {
+		const hasToutiaoId = (url) =>
+			/\/video\/\d+/.test(url) ||
+			/\/a\d+\//.test(url) ||
+			/\/i\d+\//.test(url) ||
+			/[?&](?:group_id|item_id)=\d+/.test(url)
 		let finalUrl = shareUrl
-		if (
-			!/\/video\/\d+/.test(shareUrl) &&
-			!/\/a\d+\//.test(shareUrl) &&
-			!/\/i\d+\//.test(shareUrl) &&
-			!/[?&](?:group_id|item_id)=\d+/.test(shareUrl)
-		) {
-			finalUrl = await resolveRedirectUrl(shareUrl, { 'User-Agent': MOBILE_UA })
+		if (!hasToutiaoId(shareUrl)) {
+			finalUrl = await resolveRedirectUrl(
+				shareUrl,
+				{ 'User-Agent': MOBILE_UA },
+				3,
+				hasToutiaoId
+			)
 		}
 		console.log('[ToutiaoParser] 最终链接:', finalUrl)
 

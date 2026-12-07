@@ -20,6 +20,18 @@
 
 ## 历次故障修复记录
 
+### 2026-12-07 | 全平台首次解析提速 & 哔哩哔哩解析多级兜底增强
+- **问题反馈**：冷态首次解析耗时偏长（实测 `douyin.vues.cn` 套了 Cloudflare 小黄云绕路 + Worker MISS 同步等待 Neon 写库 + `resolveRedirectUrl` 多跳下载并丢弃整页 HTML + B 站丢弃 `durl.size` 触发无 Referer `HEAD` 403）。
+- **根因分类**：`E / C` — 链路套娃代理、同步写库阻塞、短链展开未及时停止及 B 站未复用官方轻量 JSON 与流体积字段。
+- **修复与兜底措施**：
+  - `douyin.vues.cn` DNS 由 Cloudflare Proxied 切换为「仅 DNS」直连 Vercel `hkg1`；
+  - `cf-worker/worker.js`：`POST /api/parse` MISS 时改为跳过源站同步写库，通过 `ctx.waitUntil` 异步落库并失效记录第 1 页缓存；`GET /api/examples` 后台预热改为先发 1ms 轻量 `/api/direct-domains` 拉热 Vercel 再按需预热记录页；
+  - `src/utils/resolveRedirect.js` 与 `src/utils/edgeFetch.js`：改为 `responseType: 'stream'` 读完头立即销毁流并支持 `stopWhen` 命中目标 ID 即停（抖音/B 站/头条/小红书全部接入），消除无谓的落地页 HTML 下载与多余跳转；
+  - `src/utils/platforms/bilibiliParser.js`：前置策略 1（官方轻量 JSON `api.bilibili.com/x/web-interface/view`），原 `m.bilibili.com` HTML 抓取降为策略 2 兜底；同时直接透出 `durl.size` 填充 `size_list`；
+  - `src/routes/video.js`：`getFileSize()` 补充 B 站 `Referer` 并将兜底超时由 `3000ms` 压缩至 `1500ms`。
+- **涉及文件**：`cf-worker/worker.js`、`src/utils/resolveRedirect.js`、`src/utils/edgeFetch.js`、`src/utils/platforms/douyinParser.js`、`src/utils/platforms/xiaohongshuParser.js`、`src/utils/platforms/toutiaoParser.js`、`src/utils/platforms/bilibiliParser.js`、`src/routes/video.js`
+- **验证结果**：`npm run lint` 通过；本地 8 项示例 8/8 通过（抖音视频 447ms、B 站策略 1 252ms / 策略 2 兜底 378ms 且自带 `65094789` 字节体积、头条 294ms），Worker 异步落库与预热单测全部通过。
+
 ### 2026-12-03 | 小红书 · 视频 & 图集 — 去除 `MINI_APP_259` 视频水印与 `rednote` 图集水印，升级四级无水印优选链
 - **问题反馈**：解析 `https://xhslink.cn/o/92OZFNVWhVk` 返回 `sns-v27.rednotecdn.com/..._259.mp4` 带小红书平台 Logo 与作者名水印（同步复查发现海外图集 `!rnh5jpg` 亦带右下角 `rednote` 水印）。
 - **根因分类**：`B` — 此前 `xiaohongshuParser.js` 直接取 `stream.h264[0].masterUrl`，而 Mobile H5 的 `h264[0]` 是专供小程序的带水印流 `MINI_APP_259`（`_259.mp4`），忽略了 Mobile H5 同步返回的原生无水印字段 `video.consumer.originVideoKey`、无水印 `h265` 流（`537`/`520`）及图集原始 `fileId`。

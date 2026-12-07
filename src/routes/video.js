@@ -56,9 +56,13 @@ function getBeijingTimestamp() {
 
 async function getFileSize(url) {
 	try {
+		const headers = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' }
+		if (isAlwaysProxyHost(url)) {
+			headers.Referer = 'https://www.bilibili.com/'
+		}
 		const response = await axios.head(url, {
-			headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
-			timeout: 3 * 1000
+			headers,
+			timeout: 1500
 		})
 		const contentLength = response.headers['content-length']
 		return contentLength ? parseInt(contentLength, 10) : null

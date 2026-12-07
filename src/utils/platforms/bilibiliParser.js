@@ -14,10 +14,16 @@ class BilibiliParser {
 	async parseUrl(shareUrl) {
 		console.log('开始解析B站链接:', shareUrl)
 
-		// 第一步：若链接尚未包含 BV ID，仅通过 302 Location 轻量解析短链
+		// 第一步：若链接尚未包含 BV ID，仅通过 302 Location 轻量解析短链（拿到 BV 号即停，不下载落地页 HTML）
+		const hasBvid = (url) => /(?:\/video\/|[?&]bvid=|b23\.tv\/)(BV[a-zA-Z0-9]+)/.test(url)
 		let finalUrl = shareUrl
-		if (!/(?:\/video\/|[?&]bvid=|b23\.tv\/)(BV[a-zA-Z0-9]+)/.test(shareUrl)) {
-			finalUrl = await resolveRedirectUrl(shareUrl, { 'User-Agent': getRandomUA() })
+		if (!hasBvid(shareUrl)) {
+			finalUrl = await resolveRedirectUrl(
+				shareUrl,
+				{ 'User-Agent': getRandomUA() },
+				3,
+				hasBvid
+			)
 		}
 		console.log('最终链接:', finalUrl)
 
@@ -33,7 +39,60 @@ class BilibiliParser {
 		const bvid = bvMatch[1]
 		console.log('提取到的BV ID:', bvid)
 
-		// 第三步：获取移动端页面（桌面端返回压缩HTML，移动端更易解析）
+		// 第三步：多级元数据抓取（策略 1：轻量官方 JSON API → 策略 2：原移动端页面 HTML __INITIAL_STATE__ 兜底）
+		let viewInfo = null
+		let upInfo = null
+
+		viewInfo = await this.fetchViewApi(bvid)
+		if (!viewInfo) {
+			const htmlRes = await this.fetchMobileHtmlView(bvid)
+			viewInfo = htmlRes.viewInfo
+			upInfo = htmlRes.upInfo
+		}
+
+		if (!viewInfo) {
+			throw new Error('未找到视频数据')
+		}
+
+		console.log('获取到视频数据:', viewInfo.title)
+
+		// 第四步：获取视频播放地址及精确文件大小（优先直接复用 durl.size，免去二次 HEAD 撞 403）
+		const firstPage = viewInfo.pages?.[0] || {}
+		const aid = viewInfo.aid
+		const cid = firstPage.cid || viewInfo.cid
+		const { urls: videoUrls, sizes: videoSizes } = await this.fetchVideoUrls(aid, cid)
+		console.log('获取到视频地址数:', videoUrls.length)
+
+		return this.parseVideoData(viewInfo, upInfo, videoUrls, videoSizes)
+	}
+
+	/**
+	 * 策略 1：通过 B 站官方轻量 JSON 接口获取视频元数据（体积小、速度快）
+	 */
+	async fetchViewApi(bvid) {
+		try {
+			const resp = await axios.get('https://api.bilibili.com/x/web-interface/view', {
+				params: { bvid },
+				headers: {
+					'User-Agent': getRandomUA(),
+					Referer: 'https://www.bilibili.com/'
+				},
+				timeout: 8000
+			})
+			if (resp.data?.code === 0 && resp.data?.data?.aid) {
+				return resp.data.data
+			}
+			console.warn('[BilibiliParser] view API 返回异常，准备降级 HTML:', resp.data?.code)
+		} catch (err) {
+			console.warn('[BilibiliParser] view API 请求失败，准备降级 HTML:', err.message)
+		}
+		return null
+	}
+
+	/**
+	 * 策略 2（历史兜底）：抓取移动端页面 HTML 并提取 window.__INITIAL_STATE__
+	 */
+	async fetchMobileHtmlView(bvid) {
 		const mobileUrl = `https://m.bilibili.com/video/${bvid}`
 		const pageResp = await axios.get(mobileUrl, {
 			headers: {
@@ -45,15 +104,12 @@ class BilibiliParser {
 		})
 
 		const html = pageResp.data
-
-		// 第四步：提取 window.__INITIAL_STATE__
 		const stateStart = html.indexOf('__INITIAL_STATE__')
 		if (stateStart === -1) {
 			throw new Error('无法从页面中提取数据')
 		}
 
 		const jsonStart = html.indexOf('{', stateStart)
-		// 使用花括号计数找到正确的闭合位置（避免 JSON 中的特殊字符干扰）
 		let depth = 0
 		let jsonEnd = jsonStart
 		for (let i = jsonStart; i < html.length; i++) {
@@ -76,7 +132,6 @@ class BilibiliParser {
 			jsonStr = jsonStr.slice(0, -1)
 		}
 
-		// 第五步：解析 JSON
 		let jsonData
 		try {
 			jsonData = JSON.parse(jsonStr)
@@ -85,29 +140,17 @@ class BilibiliParser {
 			throw new Error('页面数据解析失败')
 		}
 
-		// 第六步：提取视频信息
-		const viewInfo = jsonData.video?.viewInfo
-		if (!viewInfo) {
-			throw new Error('未找到视频数据')
+		return {
+			viewInfo: jsonData.video?.viewInfo || null,
+			upInfo: jsonData.video?.upInfo || null
 		}
-
-		console.log('获取到视频数据:', viewInfo.title)
-
-		// 第七步：获取视频播放地址
-		const firstPage = viewInfo.pages?.[0] || {}
-		const aid = viewInfo.aid
-		const cid = firstPage.cid || viewInfo.cid
-		const videoUrls = await this.fetchVideoUrls(aid, cid)
-		console.log('获取到视频地址数:', videoUrls.length)
-
-		return this.parseVideoData(viewInfo, jsonData.video?.upInfo, videoUrls)
 	}
 
 	/**
-	 * 通过B站视频流API获取实际播放地址
+	 * 通过B站视频流API获取实际播放地址与大小
 	 * @param {number} aid - 视频aid
 	 * @param {number} cid - 视频cid
-	 * @returns {Promise<string[]>} 视频直链数组
+	 * @returns {Promise<{urls: string[], sizes: Array<number|null>}>} 视频直链与体积数组
 	 */
 	async fetchVideoUrls(aid, cid) {
 		const qualities = [80, 64, 32, 16]
@@ -134,9 +177,14 @@ class BilibiliParser {
 				const data = resp.data
 				if (data.code !== 0 || !data.data) continue
 
-				// durl 模式：直接包含视频 URL
+				// durl 模式：直接包含视频 URL 与字节大小
 				if (data.data.durl?.length) {
-					return data.data.durl.map((d) => d.url)
+					return {
+						urls: data.data.durl.map((d) => d.url),
+						sizes: data.data.durl.map((d) =>
+							typeof d.size === 'number' && d.size > 0 ? d.size : null
+						)
+					}
 				}
 
 				// dash 模式：合并视频+音频最高码率流
@@ -145,20 +193,20 @@ class BilibiliParser {
 					const audio = data.data.dash.audio?.[0]
 					const urls = [video.base_url || video.backup_url?.[0]]
 					if (audio?.base_url) urls.push(audio.base_url)
-					return urls.filter(Boolean)
+					return { urls: urls.filter(Boolean), sizes: [] }
 				}
 			} catch (e) {
 				continue
 			}
 		}
 
-		return []
+		return { urls: [], sizes: [] }
 	}
 
 	/**
 	 * 解析B站视频数据为统一格式
 	 */
-	parseVideoData(viewInfo, upInfo, videoUrls = []) {
+	parseVideoData(viewInfo, upInfo, videoUrls = [], videoSizes = []) {
 		const title = viewInfo.title || `bilibili_${viewInfo.bvid}`
 		const cleanTitle = title.replace(/[\\/:*?"<>|]/g, '_')
 
@@ -185,6 +233,8 @@ class BilibiliParser {
 
 		const pageCount = viewInfo.videos || 1
 		const firstPage = viewInfo.pages?.[0] || {}
+		const hasValidSizes =
+			Array.isArray(videoSizes) && videoSizes.some((s) => typeof s === 'number' && s > 0)
 
 		return {
 			project: {
@@ -194,6 +244,7 @@ class BilibiliParser {
 				type: 'video',
 				cover: cover,
 				url_list: videoUrls,
+				...(hasValidSizes ? { size_list: videoSizes } : {}),
 				aid: viewInfo.aid,
 				cid: firstPage.cid || viewInfo.cid,
 				duration: viewInfo.duration,

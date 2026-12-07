@@ -28,13 +28,18 @@ class DouyinParser {
 	async parseUrl(shareUrl) {
 		console.log('[DouyinParser] 开始解析链接:', shareUrl)
 
-		// 1. 若输入链接尚未包含作品 ID，仅通过 302 Location 轻量解析短链（不下载落地页 HTML）
+		// 1. 若输入链接尚未包含作品 ID，仅通过 302 Location 轻量解析短链（命中作品 ID 即停，不下载落地页 HTML）
+		const hasDouyinId = (url) =>
+			/(?:video|note|slides|share\/video|share\/note)\/\d+/.test(url) ||
+			/(?:modal_id|aweme_id)=\d+/.test(url)
 		let realUrl = shareUrl
-		if (
-			!/(?:video|note|slides|share\/video|share\/note)\/\d+/.test(shareUrl) &&
-			!/(?:modal_id|aweme_id)=\d+/.test(shareUrl)
-		) {
-			realUrl = await resolveRedirectUrl(shareUrl, { 'User-Agent': MOBILE_UA })
+		if (!hasDouyinId(shareUrl)) {
+			realUrl = await resolveRedirectUrl(
+				shareUrl,
+				{ 'User-Agent': MOBILE_UA },
+				3,
+				hasDouyinId
+			)
 		}
 		console.log('[DouyinParser] 重定向后的真实链接:', realUrl)
 

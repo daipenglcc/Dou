@@ -65,13 +65,16 @@ async function edgeFetchText(targetUrl, { headers = {}, timeoutMs = 8000 } = {})
  */
 async function edgeResolveRedirectUrl(
 	startUrl,
-	{ headers = {}, timeoutMs = 5000, maxHops = 2 } = {}
+	{ headers = {}, timeoutMs = 5000, maxHops = 2, stopWhen = null } = {}
 ) {
 	const cfg = getEdgeFetchConfig()
 	if (cfg.disabled) return startUrl
 
 	let currentUrl = startUrl
 	for (let i = 0; i < maxHops; i++) {
+		if (typeof stopWhen === 'function' && stopWhen(currentUrl)) {
+			break
+		}
 		try {
 			const resp = await axios.post(
 				cfg.url,
@@ -98,6 +101,9 @@ async function edgeResolveRedirectUrl(
 				data.location
 			) {
 				currentUrl = new URL(data.location, currentUrl).toString()
+				if (typeof stopWhen === 'function' && stopWhen(currentUrl)) {
+					break
+				}
 			} else {
 				break
 			}
