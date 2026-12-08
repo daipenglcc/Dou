@@ -408,6 +408,27 @@ async function checkSingleCase(item, processor) {
 }
 
 /**
+ * 判断降级原因是否属于“非域名白名单缺失”（如 302 跳转随机第三方 PCDN、网络超时/取消）
+ * 这类原因即使已将源域名加入白名单也会偶发，不应重复推送“待配置域名”告警
+ */
+function isNonConfigFallbackReason(reason) {
+	const text = String(reason || '')
+	return (
+		/redirect url not in domain list/i.test(text) ||
+		/timeout|timed out|abort|cancel|network|socket|ECONN|ERR_CONNECTION|interrupted/i.test(text)
+	)
+}
+
+/**
+ * 判断已在 DIRECT_DOMAINS 中的域名是否仍需告警（仅限未配微信后台白名单或防盗链/CORS 策略变更）
+ */
+function needsConfigAlertForWhitelistedHost(reason) {
+	const text = String(reason || '')
+	if (isNonConfigFallbackReason(text)) return false
+	return /url not in domain list|CORS|403/i.test(text)
+}
+
+/**
  * 查询数据库中近期线上真实触发的未配置降级代理域名（最近 7 天）
  */
 async function fetchRecentReportedFallbackDomains() {
@@ -425,7 +446,7 @@ async function fetchRecentReportedFallbackDomains() {
 		return (res.rows || [])
 			.filter((row) => row.host && !isAlwaysProxyHost(row.host, row.platform))
 			.filter(
-				(row) => !isDirectDomain(row.host) || /CORS|直连失败|403/i.test(row.reason || '')
+				(row) => !isDirectDomain(row.host) || needsConfigAlertForWhitelistedHost(row.reason)
 			)
 			.map((row) => ({
 				host: row.host,
@@ -688,6 +709,10 @@ async function reportProxyFallbackDomain({
 	// 代理层自动探测仅提醒“尚未收录到 DIRECT_DOMAINS 的新子域名”，避免已知域名重复发邮件
 	if (inWhitelist && (source === 'worker-proxy' || source === 'origin-proxy')) {
 		return { accepted: false, skipped: true, reason: 'already_in_direct_domains' }
+	}
+	// 已在白名单的域名若因 302 随机 PCDN 跳转或网络超时降级，属于非白名单缺失，跳过入库与告警
+	if (inWhitelist && isNonConfigFallbackReason(reason)) {
+		return { accepted: false, skipped: true, reason: 'non_config_fallback_reason' }
 	}
 
 	const nowMs = Date.now()
