@@ -54,6 +54,10 @@ const DIRECT_DOMAINS = [
 	'v5-dy-ov-experiment.zjcdn.com',
 	'v5-se-gddgtc-default.365yg.com',
 	'v5-se-jltc-default.365yg.com',
+	'v1-default.365yg.com',
+	'v2-default.365yg.com',
+	'v3-default.365yg.com',
+	'v4-default.365yg.com',
 	'v5-default.365yg.com',
 	'v6-default.365yg.com',
 	'v7-default.365yg.com',
@@ -61,7 +65,20 @@ const DIRECT_DOMAINS = [
 	'v9-default.365yg.com',
 	'v10-default.365yg.com',
 	'v11-default.365yg.com',
+	'v12-default.365yg.com',
 	'v13-default.365yg.com',
+	'v14-default.365yg.com',
+	'v15-default.365yg.com',
+	'v16-default.365yg.com',
+	'v17-default.365yg.com',
+	'v18-default.365yg.com',
+	'v19-default.365yg.com',
+	'v20-default.365yg.com',
+	'v21-default.365yg.com',
+	'v22-default.365yg.com',
+	'v23-default.365yg.com',
+	'v24-default.365yg.com',
+	'v25-default.365yg.com',
 	'v26-default.365yg.com',
 	// 抖音 / 今日头条（图集与封面）
 	'p3-pc-sign.douyinpic.com',
@@ -69,6 +86,7 @@ const DIRECT_DOMAINS = [
 	'p9-pc-sign.douyinpic.com',
 	'p26-sign.douyinpic.com',
 	'p9-sign.douyinpic.com',
+	'1aaapdvq9v7ro58h12qx6qr7pivqp7q6vyrtk5j3nnq.bdcgslb.com',
 	// 小红书（视频、图集与封面）
 	'sns-video-hw.xhscdn.com',
 	'sns-video-bd.xhscdn.com',
@@ -80,8 +98,17 @@ const DIRECT_DOMAINS = [
 	// 快手（视频、图集与封面）
 	'txmov2.a.kwimgs.com',
 	'tymov2.a.kwimgs.com',
+	'p1.a.yximgs.com',
 	'p2.a.yximgs.com',
 	'p4.a.yximgs.com',
+	'p5.a.yximgs.com',
+	'p6.a.yximgs.com',
+	'p7.a.yximgs.com',
+	'p8.a.yximgs.com',
+	'p9.a.yximgs.com',
+	'p10.a.yximgs.com',
+	'p11.a.yximgs.com',
+	'p12.a.yximgs.com',
 	'p23.a.yximgs.com'
 ]
 
@@ -240,9 +267,9 @@ function attachDirectFlags(videoInfo, isDirectMode = true) {
 		: 0
 	videoInfo.project.download_limit_msg =
 		videoInfo.project.type === 'video' &&
-		maxDownloadSizeBytes > 0 &&
-		typeof firstSize === 'number' &&
-		firstSize > maxDownloadSizeBytes
+			maxDownloadSizeBytes > 0 &&
+			typeof firstSize === 'number' &&
+			firstSize > maxDownloadSizeBytes
 			? maxDownloadLimitMsg
 			: ''
 
