@@ -51,6 +51,8 @@ const ALWAYS_PROXY_HOST_PATTERN = /bilivideo\.|hdslb\.com|akamaized\.net|bilibil
 const DIRECT_DOMAINS = [
 	// 抖音 / 今日头条（视频）
 	'v3-dy-o.zjcdn.com',
+	'v5-dy-o.zjcdn.com',
+	'v9-dy-o.zjcdn.com',
 	'v5-dy-ov-experiment.zjcdn.com',
 	'v5-se-gddgtc-default.365yg.com',
 	'v5-se-jltc-default.365yg.com',
@@ -82,14 +84,22 @@ const DIRECT_DOMAINS = [
 	'v26-default.365yg.com',
 	// 抖音 / 今日头条（图集与封面）
 	'p3-pc-sign.douyinpic.com',
-	'p5-ex-gddgtc-sign.douyinpic.com',
+	'p6-pc-sign.douyinpic.com',
 	'p9-pc-sign.douyinpic.com',
-	'p26-sign.douyinpic.com',
+	'p11-pc-sign.douyinpic.com',
+	'p26-pc-sign.douyinpic.com',
+	'p5-ex-gddgtc-sign.douyinpic.com',
+	'p3-sign.douyinpic.com',
+	'p6-sign.douyinpic.com',
 	'p9-sign.douyinpic.com',
+	'p11-sign.douyinpic.com',
+	'p26-sign.douyinpic.com',
 	'1aaapdvq9v7ro58h12qx6qr7pivqp7q6vyrtk5j3nnq.bdcgslb.com',
 	// 小红书（视频、图集与封面）
 	'sns-video-hw.xhscdn.com',
+	'sns-video-al.xhscdn.com',
 	'sns-video-bd.xhscdn.com',
+	'sns-video-qc.xhscdn.com',
 	'sns-video-v6.xhscdn.com',
 	'sns-bak-v1.xhscdn.com',
 	'sns-img-bd.xhscdn.com',
@@ -98,8 +108,10 @@ const DIRECT_DOMAINS = [
 	// 快手（视频、图集与封面）
 	'txmov2.a.kwimgs.com',
 	'tymov2.a.kwimgs.com',
+	'alimov2.a.kwimgs.com',
 	'p1.a.yximgs.com',
 	'p2.a.yximgs.com',
+	'p3.a.yximgs.com',
 	'p4.a.yximgs.com',
 	'p5.a.yximgs.com',
 	'p6.a.yximgs.com',
@@ -267,9 +279,9 @@ function attachDirectFlags(videoInfo, isDirectMode = true) {
 		: 0
 	videoInfo.project.download_limit_msg =
 		videoInfo.project.type === 'video' &&
-			maxDownloadSizeBytes > 0 &&
-			typeof firstSize === 'number' &&
-			firstSize > maxDownloadSizeBytes
+		maxDownloadSizeBytes > 0 &&
+		typeof firstSize === 'number' &&
+		firstSize > maxDownloadSizeBytes
 			? maxDownloadLimitMsg
 			: ''
 
