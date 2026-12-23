@@ -1,7 +1,7 @@
 # API 接口文档
 
-线上统一入口：`https://download.vues.cn`（Cloudflare Worker 边缘缓存与流式代理网关）  
-主站源站：`https://douyin.vues.cn`（Vercel 香港节点 `hkg1`）
+主站接口入口：`https://douyin.vues.cn`（自有 Linux 服务器 Docker 部署）  
+流式代理网关：`https://download.vues.cn`（Cloudflare Worker，负责大文件流式下载与兼容透传）
 
 ---
 
@@ -14,7 +14,7 @@
 | `shareText` / `shareLink` | 二选一 | 分享文本或链接 |
 | `direct` | 否 | 传 `1` 返回原始 CDN 直链（Web / 小程序均传 `1`）；不传则自动包装为 `/api/proxyFile` |
 | `openid` | 否 | 微信/Web 用户标识，传入时异步写入 `parse_records` |
-| `nocache` | 否 | 传 `1` 跳过 Cloudflare 5 分钟边缘缓存 |
+| `nocache` | 否 | 传 `1` 跳过服务端 5 分钟内存缓存 |
 
 **返回示例：**
 

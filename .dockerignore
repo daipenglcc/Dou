@@ -1,6 +1,15 @@
 node_modules
 .git
+.github
+.vercel
 .idea
 .vscode
+.env
+.env.*
+data
+cf-worker
+edge-functions
+edgeone-proxy.zip
 npm-debug.log
+*.log
 douyin-server.tar

@@ -421,60 +421,30 @@ class DouyinParser {
 		}
 
 		const useEdge = isEdgeFetchEnabled()
-		const preferEdge = Boolean(process.env.VERCEL && useEdge)
 
 		for (const pathType of pathsToTry) {
 			const iesUrl = `https://www.iesdouyin.com/share/${pathType}/${videoId}/`
 			const wwwUrl = `https://www.douyin.com/${pathType}/${videoId}`
-			const batches = preferEdge
-				? [
-						[
-							[iesUrl, `${pathType}/edge/ies/Googlebot`, GOOGLEBOT_UA, true],
-							[wwwUrl, `${pathType}/edge/www/Baiduspider`, SPIDER_UA, true],
-							[iesUrl, `${pathType}/direct/ies/Googlebot`, GOOGLEBOT_UA, false]
-						],
-						[
-							[iesUrl, `${pathType}/edge/ies/Sogou`, SOGOU_UA, true],
-							[wwwUrl, `${pathType}/edge/www/360Spider`, SPIDER360_UA, true],
-							[iesUrl, `${pathType}/edge/ies/Bingbot`, BINGBOT_UA, true]
-						],
-						[
-							[wwwUrl, `${pathType}/direct/www/Baiduspider`, SPIDER_UA, false],
-							[iesUrl, `${pathType}/direct/ies/Sogou`, SOGOU_UA, false],
-							[wwwUrl, `${pathType}/direct/www/360Spider`, SPIDER360_UA, false],
-							[iesUrl, `${pathType}/direct/ies/Bingbot`, BINGBOT_UA, false]
+			const batches = [
+				[
+					[iesUrl, `${pathType}/ies/Googlebot`, GOOGLEBOT_UA, false],
+					[wwwUrl, `${pathType}/www/Baiduspider`, SPIDER_UA, false]
+				],
+				...(useEdge
+					? [
+							[
+								[iesUrl, `${pathType}/edge/ies/Googlebot`, GOOGLEBOT_UA, true],
+								[wwwUrl, `${pathType}/edge/www/Baiduspider`, SPIDER_UA, true],
+								[iesUrl, `${pathType}/edge/ies/Bingbot`, BINGBOT_UA, true]
+							]
 						]
-					]
-				: [
-						[
-							[iesUrl, `${pathType}/ies/Googlebot`, GOOGLEBOT_UA, false],
-							[wwwUrl, `${pathType}/www/Baiduspider`, SPIDER_UA, false]
-						],
-						...(useEdge
-							? [
-									[
-										[
-											iesUrl,
-											`${pathType}/edge/ies/Googlebot`,
-											GOOGLEBOT_UA,
-											true
-										],
-										[
-											wwwUrl,
-											`${pathType}/edge/www/Baiduspider`,
-											SPIDER_UA,
-											true
-										],
-										[iesUrl, `${pathType}/edge/ies/Bingbot`, BINGBOT_UA, true]
-									]
-								]
-							: []),
-						[
-							[iesUrl, `${pathType}/ies/Sogou`, SOGOU_UA, false],
-							[wwwUrl, `${pathType}/www/360Spider`, SPIDER360_UA, false],
-							[iesUrl, `${pathType}/ies/Bingbot`, BINGBOT_UA, false]
-						]
-					]
+					: []),
+				[
+					[iesUrl, `${pathType}/ies/Sogou`, SOGOU_UA, false],
+					[wwwUrl, `${pathType}/www/360Spider`, SPIDER360_UA, false],
+					[iesUrl, `${pathType}/ies/Bingbot`, BINGBOT_UA, false]
+				]
+			]
 
 			for (const batch of batches) {
 				try {

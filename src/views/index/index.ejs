@@ -2046,7 +2046,7 @@
 
 					const fetchExamples = async () => {
 						try {
-							const res = await fetch(`${WORKER_BASE}/api/examples`);
+							const res = await fetch('/api/examples');
 							const data = await res.json();
 							if (res.ok && data.success && Array.isArray(data.data) && data.data.length > 0) {
 								exampleGroups.value = groupExamplesByPlatform(data.data);
@@ -2146,7 +2146,7 @@
 						const openid = getOpenId();
 
 						try {
-							const res = await fetch(`${WORKER_BASE}/api/parse`, {
+							const res = await fetch('/api/parse', {
 								method: 'POST',
 								headers: { 'Content-Type': 'application/json' },
 								body: JSON.stringify({ shareText: text, openid, direct: 1 })

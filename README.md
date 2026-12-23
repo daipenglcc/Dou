@@ -11,8 +11,8 @@
 
 ## 生产架构
 
-- **主站业务源站（Vercel · 香港 `hkg1`）**：`src/` 承载全部解析器、配置、数据库读写（Neon PostgreSQL）与邮件通知。
-- **边缘代理网关（Cloudflare Worker · 靠近香港 `aws:ap-east-1`）**：`cf-worker/worker.js` 仅做无 4.5MB 限制的流式代理与 `/api/parse`、`/api/examples` 边缘缓存透传。
+- **主站业务源站（自有 Linux 服务器 · Docker `7777` 端口，`https://douyin.vues.cn`）**：`src/` 承载全部解析器、内存缓存、配置、本地 SQLite 数据存储与每日定时自检邮件通知。
+- **极简边缘代理网关（Cloudflare Worker，`https://download.vues.cn`）**：`cf-worker/worker.js` 仅负责大文件流式下载代理（省服务器带宽）、风控兜底边缘抓取中继与兼容透传。
 
 ---
 
@@ -25,7 +25,7 @@ npm start       # 生产模式启动
 npm run lint    # ESLint 检查与自动修复
 ```
 
-详细接口说明见 [API.md](API.md)，各平台逆向解析思路见 [平台解析思路.md](平台解析思路.md)，AI 与架构开发规范见 [AGENTS.md](AGENTS.md)。
+详细接口说明见 [API.md](API.md)，数据库与运维指南见 [DATABASE.md](DATABASE.md)，Linux 部署指南见 [DEPLOY.md](DEPLOY.md)，各平台逆向解析思路见 [平台解析思路.md](平台解析思路.md)，AI 与架构开发规范见 [AGENTS.md](AGENTS.md)。
 
 ---
 
@@ -33,7 +33,7 @@ npm run lint    # ESLint 检查与自动修复
 
 | 变量名 | 说明 | 默认值 |
 |--------|------|--------|
-| `POSTGRES_URL` | Neon PostgreSQL 连接串 | 未配置时跳过数据库写入 |
+| `SQLITE_PATH` | SQLite 数据库文件路径 | `data/dou.sqlite` |
 | `MAX_DOWNLOAD_SIZE_MB` | 单文件下载大小上限（MB），设为 `0` 表示不限制 | `100` |
 | `MP_NOTICE` | 小程序首页顶部临时公告（为空不显示） | `""` |
 | `WX_APP_ID` / `WX_APP_SECRET` | 微信小程序登录凭据 | 内置默认值 |
@@ -43,10 +43,7 @@ npm run lint    # ESLint 检查与自动修复
 
 ## ⏰ 每日解析自检
 
-项目已配置 GitHub Actions 工作流 `.github/workflows/daily-health-check.yml`（每日北京时间 `15:00` 执行）：
-
-1. 在仓库 `Settings → Secrets and variables → Actions → Variables` 中配置 `HEALTH_CHECK_URL`（如 `https://douyin.vues.cn/api/health-check?notify=1`）；
-2. 支持在 `Actions → Daily Parser Health Check` 手动点击 `Run workflow` 立即执行一次自检并发送邮件报告。
+生产环境启动时由 `node-cron` 自动挂载每日北京时间 `15:00`（`0 15 * * *`）全平台解析与直连可用性自检并发送邮件报告，也可手动请求 `GET /api/health-check?notify=1` 触发。详细部署见 [DEPLOY.md](DEPLOY.md)。
 
 ---
 

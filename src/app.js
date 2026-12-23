@@ -1,37 +1,27 @@
 require('dotenv').config({ path: '.env.local' })
+require('dotenv').config()
 const Koa = require('koa')
 const Router = require('koa-router')
 const bodyParser = require('koa-bodyparser')
 const views = require('koa-views')
+const serve = require('koa-static')
 const path = require('path')
+const cron = require('node-cron')
 const videoRouter = require('./routes/video')
-const { initDB } = require('./utils/db')
+const { initDB, closeDB } = require('./utils/db')
+const { runHealthCheckAndNotify } = require('./utils/healthCheck')
+const { backupDatabaseAndEmail } = require('./utils/dbBackup')
 
 const app = new Koa()
 app.proxy = true
 const router = new Router()
 
-// 常驻进程启动时初始化表结构与索引；Vercel Serverless 免去冷启动 DDL 往返（查询遇 42P01 自动补建）
-if (!process.env.VERCEL) {
-	initDB().catch((e) => console.error('[DB Init Warning]', e.message))
-}
+initDB().catch((e) => console.error('[DB Init Warning]', e.message))
 
-// 配置模板引擎
-app.use(
-	views(path.join(__dirname, 'views'), {
-		extension: 'ejs' // 使用 EJS 作为模板引擎
-	})
-)
-
-const serve = require('koa-static')
-
-// 配置静态资源目录 (例如 favicon.ico / 图标等)
+app.use(views(path.join(__dirname, 'views'), { extension: 'ejs' }))
 app.use(serve(path.join(__dirname, '../public')))
-
-// 使用中间件
 app.use(bodyParser())
 
-// 路由
 router.get('/', async (ctx) => {
 	const siteOrigin =
 		ctx.origin && !ctx.origin.includes('localhost') ? ctx.origin : 'https://douyin.vues.cn'
@@ -41,7 +31,6 @@ router.get('/', async (ctx) => {
 	})
 })
 
-// SEO 爬虫协议与站点地图
 router.get('/robots.txt', (ctx) => {
 	const siteOrigin =
 		ctx.origin && !ctx.origin.includes('localhost') ? ctx.origin : 'https://douyin.vues.cn'
@@ -69,17 +58,58 @@ router.get('/sitemap.xml', (ctx) => {
 })
 
 router.use('/api', videoRouter.routes())
+app.use(router.routes()).use(router.allowedMethods())
 
-app.use(router.routes())
-app.use(router.allowedMethods())
+let healthCheckTask = null
+let dbBackupTask = null
+const PORT = process.env.PORT || 7777
+const server = app.listen(PORT, '0.0.0.0', () => {
+	console.log(`Server is running on port ${PORT}`)
 
-if (process.env.VERCEL) {
-	module.exports = app.callback()
-} else {
-	const PORT = process.env.PORT || 7777
-	const server = app.listen(PORT, '0.0.0.0', () => {
-		console.log(`Server is running on port ${PORT}`)
+	const enableCron =
+		process.env.ENABLE_SCHEDULER !== 'false' &&
+		(process.env.ENABLE_SCHEDULER === 'true' || process.env.NODE_ENV === 'production')
+	const cronExpr = (process.env.HEALTH_CHECK_CRON || '0 15 * * *').trim()
+	const backupCronExpr = (process.env.DB_BACKUP_CRON || '0 3 * * *').trim()
+
+	if (enableCron && cron.validate(cronExpr)) {
+		healthCheckTask = cron.schedule(
+			cronExpr,
+			() => {
+				runHealthCheckAndNotify().catch((e) =>
+					console.error('[healthCheck] 定时自检失败:', e.message)
+				)
+			},
+			{ timezone: 'Asia/Shanghai' }
+		)
+		console.log(`每日解析自检定时任务已启动：[${cronExpr}]（Asia/Shanghai）`)
+	}
+
+	if (enableCron && cron.validate(backupCronExpr)) {
+		dbBackupTask = cron.schedule(
+			backupCronExpr,
+			() => {
+				backupDatabaseAndEmail().catch((e) =>
+					console.error('[dbBackup] 定时备份发送失败:', e.message)
+				)
+			},
+			{ timezone: 'Asia/Shanghai' }
+		)
+		console.log(`每日数据库邮件备份任务已启动：[${backupCronExpr}]（Asia/Shanghai）`)
+	}
+})
+server.setTimeout(10 * 60 * 1000)
+
+const shutdown = (signal) => {
+	console.log(`收到 ${signal}，正在关闭服务...`)
+	if (healthCheckTask) healthCheckTask.stop()
+	if (dbBackupTask) dbBackupTask.stop()
+	server.close(() => {
+		closeDB()
+		process.exit(0)
 	})
-	server.setTimeout(10 * 60 * 1000)
-	module.exports = app
 }
+process.on('SIGTERM', () => shutdown('SIGTERM'))
+process.on('SIGINT', () => shutdown('SIGINT'))
+
+module.exports = app

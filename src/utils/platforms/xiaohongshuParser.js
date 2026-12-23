@@ -193,8 +193,9 @@ class XiaohongshuParser {
 		const headers = { 'User-Agent': MOBILE_HEADERS['User-Agent'] }
 		const isExpanded = (url) => Boolean(url && !/xhslink\./i.test(url))
 		const useEdge = isEdgeFetchEnabled()
-		const resolvers =
-			process.env.VERCEL && useEdge
+		const resolvers = [
+			() => resolveRedirectUrl(rawUrl, headers, 2, isExpanded),
+			...(useEdge
 				? [
 						() =>
 							edgeResolveRedirectUrl(rawUrl, {
@@ -202,23 +203,10 @@ class XiaohongshuParser {
 								timeoutMs: 5000,
 								maxHops: 2,
 								stopWhen: isExpanded
-							}),
-						() => resolveRedirectUrl(rawUrl, headers, 2, isExpanded)
+							})
 					]
-				: [
-						() => resolveRedirectUrl(rawUrl, headers, 2, isExpanded),
-						...(useEdge
-							? [
-									() =>
-										edgeResolveRedirectUrl(rawUrl, {
-											headers,
-											timeoutMs: 5000,
-											maxHops: 2,
-											stopWhen: isExpanded
-										})
-								]
-							: [])
-					]
+				: [])
+		]
 
 		for (const resolve of resolvers) {
 			const expanded = await resolve()

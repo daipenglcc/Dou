@@ -54,6 +54,20 @@ function getBeijingTimestamp() {
 	return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 19).replace('T', ' ')
 }
 
+function insertParseRecord({ openid, platform, mediaType, url, title }) {
+	return dbQuery(
+		'INSERT INTO parse_records (openid, platform, media_type, url, title, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+		[
+			openid,
+			platform || 'unknown',
+			mediaType || 'unknown',
+			url,
+			title || '',
+			getBeijingTimestamp()
+		]
+	)
+}
+
 async function getFileSize(url) {
 	try {
 		const headers = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' }
@@ -191,7 +205,45 @@ async function handleMediaProxy(ctx, { asDownloadStream = false } = {}) {
 	}
 }
 
-// POST /api/parse — 多平台链接解析（单一业务入口）
+// 进程内解析缓存（5 分钟 TTL，最多保留 200 条，仅服务自有常驻 Node 进程）
+const PARSE_CACHE_TTL_MS = 5 * 60 * 1000
+const PARSE_CACHE_MAX_SIZE = 200
+const parseCache = new Map()
+
+function buildParseCacheKey(inputText, isDirectMode) {
+	const urlMatch = String(inputText).match(/(https?:\/\/[a-zA-Z0-9\-._~:/?#@!$&'()*+,;=%]+)/)
+	if (!urlMatch) return null
+	return `${isDirectMode ? '1' : '0'}:${urlMatch[1]}`
+}
+
+function getParseCache(key) {
+	if (!key) return null
+	const entry = parseCache.get(key)
+	if (!entry) return null
+	if (Date.now() > entry.expiresAt) {
+		parseCache.delete(key)
+		return null
+	}
+	return entry.payload
+}
+
+function setParseCache(key, payload) {
+	if (!key) return
+	if (parseCache.size >= PARSE_CACHE_MAX_SIZE) {
+		const oldestKey = parseCache.keys().next().value
+		if (oldestKey) parseCache.delete(oldestKey)
+	}
+	parseCache.set(key, { payload, expiresAt: Date.now() + PARSE_CACHE_TTL_MS })
+}
+
+function recordParseAsync({ openid, platform, mediaType, url, title }) {
+	if (!openid) return
+	insertParseRecord({ openid, platform, mediaType, url, title }).catch((dbError) => {
+		console.error('Failed to insert parse record:', dbError.message)
+	})
+}
+
+// POST /api/parse — 多平台链接解析（单一业务入口，自带 5 分钟内存缓存 + 异步写库）
 router.post('/parse', async (ctx) => {
 	const { shareLink, shareText, openid } = ctx.request.body || {}
 	if (!shareLink && !shareText) {
@@ -201,6 +253,26 @@ router.post('/parse', async (ctx) => {
 	}
 
 	const inputText = shareLink || shareText
+	const isDirectMode = String(ctx.request.body.direct) === '1' || String(ctx.query.direct) === '1'
+	const noCache = String(ctx.request.body.nocache) === '1' || String(ctx.query.nocache) === '1'
+	const cacheKey = buildParseCacheKey(inputText, isDirectMode)
+
+	if (!noCache && cacheKey) {
+		const cached = getParseCache(cacheKey)
+		if (cached) {
+			recordParseAsync({
+				openid,
+				platform: cached.data?.platform,
+				mediaType: cached.data?.project?.type,
+				url: inputText,
+				title: cached.data?.project?.title || cached.data?.project?.desc
+			})
+			ctx.set('X-Cache', 'HIT')
+			ctx.body = cached
+			return
+		}
+	}
+
 	const processor = new PlatformProcessor()
 
 	try {
@@ -210,8 +282,7 @@ router.post('/parse', async (ctx) => {
 			Array.isArray(videoInfo.project?.size_list) &&
 			videoInfo.project.size_list.some((s) => typeof s === 'number' && s > 0)
 
-		const sizeTask = (async () => {
-			if (!videoInfo.project?.url_list || hasKnownSize) return
+		if (videoInfo.project?.url_list && !hasKnownSize) {
 			if (videoInfo.project.type === 'video') {
 				videoInfo.project.size_list = await Promise.all(
 					videoInfo.project.url_list.map((url) => getFileSize(url))
@@ -221,40 +292,35 @@ router.post('/parse', async (ctx) => {
 					null
 				)
 			}
-		})()
+		}
 
-		const dbTask = (async () => {
-			if (!openid) return
-			try {
-				const title = videoInfo.project?.title || videoInfo.project?.desc || ''
-				const platform = videoInfo.platform || 'unknown'
-				const mediaType = videoInfo.project?.type || 'unknown'
-				const now = getBeijingTimestamp()
-				await dbQuery(
-					'INSERT INTO parse_records (openid, platform, media_type, url, title, created_at) VALUES ($1, $2, $3, $4, $5, $6)',
-					[openid, platform, mediaType, inputText, title, now]
-				)
-			} catch (dbError) {
-				console.error('Failed to insert parse record:', dbError.message)
-			}
-		})()
-
-		await Promise.all([sizeTask, dbTask])
-
-		const isDirectMode =
-			String(ctx.request.body.direct) === '1' || String(ctx.query.direct) === '1'
 		attachDirectFlags(videoInfo, isDirectMode)
 		if (!isDirectMode) {
 			wrapUrlsWithProxy(videoInfo, `${ctx.origin}/api/proxyFile?url=`)
 		}
 
-		ctx.body = {
+		recordParseAsync({
+			openid,
+			platform: videoInfo.platform,
+			mediaType: videoInfo.project?.type,
+			url: inputText,
+			title: videoInfo.project?.title || videoInfo.project?.desc
+		})
+
+		const payload = {
 			success: true,
 			data: videoInfo,
 			config: getDownloadConfig(),
 			message: '解析成功',
 			timestamp: new Date().toISOString()
 		}
+
+		if (!noCache && cacheKey) {
+			setParseCache(cacheKey, payload)
+		}
+
+		ctx.set('X-Cache', 'MISS')
+		ctx.body = payload
 	} catch (error) {
 		ctx.status = 400
 		ctx.body = {
@@ -317,8 +383,7 @@ router.get('/records', async (ctx) => {
 				: DEFAULT_PAGE_SIZE
 		const offset = (page - 1) * pageSize
 
-		// parse_records.created_at 存的是北京时间墙钟 TIMESTAMP（无时区），直接格式化为带 +08:00 的 ISO-8601
-		// 避免 pg 驱动在 Vercel(UTC) 下误按 UTC 解析并拼上 Z，导致客户端(+8)二次偏移快 8 小时
+		// parse_records.created_at 存的是北京时间字符串（YYYY-MM-DD HH:MM:SS），格式化为带 +08:00 的 ISO-8601
 		// 多取 1 条用于准确判断 hasMore，避免全表 COUNT(*) 扫描开销；命中 idx_parse_records_created_id 索引
 		const result = await dbQuery(
 			`
@@ -329,10 +394,10 @@ router.get('/records', async (ctx) => {
 				media_type,
 				url,
 				title,
-				to_char(created_at, 'YYYY-MM-DD"T"HH24:MI:SS"+08:00"') AS created_at
+				replace(created_at, ' ', 'T') || '+08:00' AS created_at
 			FROM parse_records
 			ORDER BY parse_records.created_at DESC, id DESC
-			LIMIT $1 OFFSET $2
+			LIMIT ? OFFSET ?
 		`,
 			[pageSize + 1, offset]
 		)
@@ -380,11 +445,13 @@ router.post('/records', async (ctx) => {
 	}
 
 	try {
-		const now = getBeijingTimestamp()
-		const result = await dbQuery(
-			'INSERT INTO parse_records (openid, platform, media_type, url, title, created_at) VALUES ($1, $2, $3, $4, $5, $6)',
-			[openid, platform || 'unknown', media_type || 'unknown', url, title || '', now]
-		)
+		const result = await insertParseRecord({
+			openid,
+			platform,
+			mediaType: media_type,
+			url,
+			title
+		})
 		if (!result) {
 			ctx.status = 500
 			ctx.body = { success: false, error: '数据库未连接' }

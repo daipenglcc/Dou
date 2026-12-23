@@ -8,11 +8,11 @@
 
 ## 生产架构（单源站 + 极简边缘代理网关）
 
-- **主站业务源站（`https://douyin.vues.cn`）**：部署在 Vercel 香港节点（`vercel.json` `regions: ["hkg1"]`），`src/` 为**唯一业务逻辑与配置真相来源**（所有平台解析器、示例 `examples.js`、直连白名单与大小限制 `directDomains.js`、小程序远程配置 `mpConfig.js`、每日自检与降级邮件告警 `healthCheck.js`）。
-- **边缘代理与缓存网关（`https://download.vues.cn`）**：由 `cf-worker/worker.js` 承载（`wrangler.jsonc` 配置 `placement.region: "aws:ap-east-1"` 靠近香港），仅负责：
-  1. 绕过 Vercel 4.5MB 限制的高速流式代理（`/api/proxyFile`、`/api/download-stream`）；
-  2. 对 `/api/parse`（5 分钟）、`/api/examples`（60 秒，并借 `ctx.waitUntil` 后台预热记录页与数据库连接）和 `/api/records` 第 1 页（30 秒，写入新记录自动失效）做边缘缓存并透传回源主站；其余 `/api/*` 透明透传；
-  3. 为主站解析器提供受限白名单的边缘抓取中继（`/api/edge-fetch`，不含任何平台解析逻辑），在 Vercel 云主机 IP 遇风控/超时时切换 Cloudflare 出口 IP 池兜底。
+- **主站业务源站（`https://douyin.vues.cn`）**：以 Docker 部署在自有国内 Linux 服务器（监听 `7777` 端口，宝塔 Nginx 反向代理，见 `Dockerfile` 与 `DEPLOY.md`），`src/` 为**唯一业务逻辑与配置真相来源**（所有平台解析器、5 分钟内存缓存与异步落库、示例 `examples.js`、直连白名单与大小限制 `directDomains.js`、小程序远程配置 `mpConfig.js`、基于 `node-cron` 的每日自检与降级邮件告警 `healthCheck.js`）。
+- **极简边缘代理网关（`https://download.vues.cn`）**：由 `cf-worker/worker.js` 承载（`wrangler.jsonc` 配置 `placement.region: "aws:ap-east-1"`），仅负责：
+  1. 高速流式下载代理（`/api/proxyFile`、`/api/download-stream`，不消耗自有服务器带宽）；
+  2. 为主站解析器提供受限白名单的边缘抓取中继（`/api/edge-fetch`，不含任何平台解析逻辑），在自有服务器 IP 遇风控/超时时切换 Cloudflare 出口 IP 池兜底；
+  3. 其余 `/api/*` 直接透明透传回源主站（兼容既有客户端）。
 
 ## 常用命令
 
@@ -42,11 +42,11 @@ src/utils/mpConfig.js              ← 微信小程序远程统一配置（文�
 src/utils/examples.js              ← 各平台示例分享链接（接口与每日自检共用）
 src/utils/healthCheck.js           ← 每日解析与直连自检、降级代理域名 24h 冷却邮件提醒
 src/utils/mailer.js                ← QQ SMTP 发信实例
-src/utils/db.js                    ← PostgreSQL（Neon）连接池（pg）
+src/utils/db.js                    ← 本地 SQLite（Node 22 内置 node:sqlite，WAL 模式）
 src/utils/userAgents.js            ← UA 池，getRandomUA()
 src/utils/edgeFetch.js             ← 受限白名单边缘抓取中继客户端（双 IP 池兜底）
 src/views/index/index.ejs          ← Web 端单页应用（Vue 3 CDN，直连优先 + 降级代理）
-cf-worker/worker.js                ← 极简流式代理 + 边缘缓存透传网关
+cf-worker/worker.js                ← 极简流式代理 + 边缘抓取中继 + 透明回源网关
 ```
 
 ## 统一解析输出格式
@@ -80,7 +80,7 @@ cf-worker/worker.js                ← 极简流式代理 + 边缘缓存透传�
 
 ## 数据库
 
-PostgreSQL（Neon），由 `src/utils/db.js`（`pg` 连接池，环境变量 `POSTGRES_URL`）管理：
+本地 SQLite（Node 22 内置 `node:sqlite`，开启 WAL 模式），由 `src/utils/db.js` 管理，默认路径 `data/dou.sqlite`（可通过环境变量 `SQLITE_PATH` 自定义；Docker 部署挂载 `/app/data`）：
 
 - `parse_records`：`id`, `openid`, `platform`, `media_type`, `url`, `title`, `created_at`
 - `proxy_fallback_domains`：`id`, `host`, `platform`, `media_type`, `source`, `reason`, `sample_url`, `hit_count`, `last_notified_at`, `created_at`, `updated_at`

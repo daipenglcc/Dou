@@ -1,7 +1,7 @@
 const axios = require('axios')
 const PlatformProcessor = require('./platformProcessor')
 const { transporter, MAIL_FROM, REPORT_EMAIL } = require('./mailer')
-const { getPool, query: dbQuery } = require('./db')
+const { getDB, query: dbQuery } = require('./db')
 const { EXAMPLE_LINKS } = require('./examples')
 const {
 	extractHostname,
@@ -12,7 +12,8 @@ const {
 	inferMediaTypeFromUrl
 } = require('./directDomains')
 
-const WORKER_PARSE_URL = process.env.HEALTH_CHECK_PARSE_URL || 'https://download.vues.cn/api/parse'
+const LOCAL_PARSE_URL =
+	process.env.HEALTH_CHECK_PARSE_URL || `http://127.0.0.1:${process.env.PORT || 7777}/api/parse`
 const WX_MOCK_REFERER = 'https://servicewechat.com/wx5030420cb6d74ebf/devtools/page-frame.html'
 const WX_MOCK_UA =
 	'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 MicroMessenger/8.0.47'
@@ -243,7 +244,7 @@ function escapeHtml(str) {
 }
 
 /**
- * 通过线上实际解析入口（Cloudflare Worker）执行解析；若显式关闭则走本地解析器
+ * 默认请求本机解析接口（不绕外网）；若设置 HEALTH_CHECK_LOCAL=1 则直接调用解析器
  */
 async function parseViaProductionOrLocal(item, processor) {
 	if (process.env.HEALTH_CHECK_LOCAL === '1') {
@@ -252,7 +253,7 @@ async function parseViaProductionOrLocal(item, processor) {
 	}
 
 	const resp = await axios.post(
-		WORKER_PARSE_URL,
+		LOCAL_PARSE_URL,
 		{ shareText: item.url, direct: 1, nocache: 1 },
 		{
 			headers: { 'Content-Type': 'application/json' },
@@ -432,16 +433,20 @@ function needsConfigAlertForWhitelistedHost(reason) {
  * 查询数据库中近期线上真实触发的未配置降级代理域名（最近 7 天）
  */
 async function fetchRecentReportedFallbackDomains() {
-	if (!getPool()) return []
+	if (!getDB()) return []
 
 	try {
-		const res = await dbQuery(`
+		const sinceIso = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
+		const res = await dbQuery(
+			`
 			SELECT host, platform, media_type, source, reason, hit_count, updated_at
 			FROM proxy_fallback_domains
-			WHERE updated_at >= NOW() - INTERVAL '7 days'
+			WHERE updated_at >= ?
 			ORDER BY updated_at DESC
 			LIMIT 50
-		`)
+		`,
+			[sinceIso]
+		)
 		if (!res) return []
 		return (res.rows || [])
 			.filter((row) => row.host && !isAlwaysProxyHost(row.host, row.platform))
@@ -733,10 +738,11 @@ async function reportProxyFallbackDomain({
 
 	let shouldNotify = false
 
-	if (getPool()) {
+	if (getDB()) {
 		try {
+			const nowIso = new Date(nowMs).toISOString()
 			const existing = await dbQuery(
-				'SELECT last_notified_at FROM proxy_fallback_domains WHERE host = $1 LIMIT 1',
+				'SELECT last_notified_at FROM proxy_fallback_domains WHERE host = ? LIMIT 1',
 				[resolvedHost]
 			)
 			const lastNotifiedAt = existing?.rows?.[0]?.last_notified_at
@@ -747,7 +753,7 @@ async function reportProxyFallbackDomain({
 				`
 				INSERT INTO proxy_fallback_domains
 					(host, platform, media_type, source, reason, sample_url, hit_count, last_notified_at, created_at, updated_at)
-				VALUES ($1, $2, $3, $4, $5, $6, 1, $7, NOW(), NOW())
+				VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
 				ON CONFLICT (host) DO UPDATE SET
 					platform = EXCLUDED.platform,
 					media_type = EXCLUDED.media_type,
@@ -755,8 +761,8 @@ async function reportProxyFallbackDomain({
 					reason = EXCLUDED.reason,
 					sample_url = CASE WHEN EXCLUDED.sample_url <> '' THEN EXCLUDED.sample_url ELSE proxy_fallback_domains.sample_url END,
 					hit_count = proxy_fallback_domains.hit_count + 1,
-					last_notified_at = CASE WHEN $8 THEN NOW() ELSE proxy_fallback_domains.last_notified_at END,
-					updated_at = NOW()
+					last_notified_at = CASE WHEN ? = 1 THEN ? ELSE proxy_fallback_domains.last_notified_at END,
+					updated_at = ?
 				`,
 				[
 					resolvedHost,
@@ -765,8 +771,12 @@ async function reportProxyFallbackDomain({
 					safeSource,
 					safeReason,
 					safeUrl,
-					shouldNotify ? new Date(nowMs) : null,
-					shouldNotify
+					shouldNotify ? nowIso : null,
+					nowIso,
+					nowIso,
+					shouldNotify ? 1 : 0,
+					nowIso,
+					nowIso
 				]
 			)
 		} catch (dbErr) {
