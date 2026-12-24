@@ -18,7 +18,13 @@ const WX_MOCK_REFERER = 'https://servicewechat.com/wx5030420cb6d74ebf/devtools/p
 const WX_MOCK_UA =
 	'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 MicroMessenger/8.0.47'
 const WEB_MOCK_ORIGIN = 'https://douyin.vues.cn'
-const FALLBACK_NOTIFY_COOLDOWN_MS = 24 * 60 * 60 * 1000
+
+function getBeijingDateKey(input) {
+	if (!input) return ''
+	const ms = typeof input === 'number' ? input : new Date(input).getTime()
+	if (!Number.isFinite(ms)) return ''
+	return new Date(ms + 8 * 3600000).toISOString().slice(0, 10)
+}
 
 const PLATFORM_NAMES = {
 	douyin: '抖音',
@@ -28,7 +34,7 @@ const PLATFORM_NAMES = {
 	toutiao: '今日头条'
 }
 
-// 无数据库时的进程内 24 小时冷却去重表
+// 无数据库时的进程内按自然日（北京时间）去重表：host -> 'YYYY-MM-DD'
 const memoryNotifiedHosts = new Map()
 
 // 各平台自检测试用例（直接复用 EXAMPLE_LINKS，一处维护）
@@ -736,6 +742,7 @@ async function reportProxyFallbackDomain({
 	const safeReason = String(reason || '直连受限降级为代理').slice(0, 300)
 	const safeUrl = String(url || '').slice(0, 1000)
 
+	const todayDateKey = getBeijingDateKey(nowMs)
 	let shouldNotify = false
 
 	if (getDB()) {
@@ -746,8 +753,8 @@ async function reportProxyFallbackDomain({
 				[resolvedHost]
 			)
 			const lastNotifiedAt = existing?.rows?.[0]?.last_notified_at
-			const lastMs = lastNotifiedAt ? new Date(lastNotifiedAt).getTime() : 0
-			shouldNotify = !lastMs || nowMs - lastMs >= FALLBACK_NOTIFY_COOLDOWN_MS
+			const lastDateKey = getBeijingDateKey(lastNotifiedAt)
+			shouldNotify = lastDateKey !== todayDateKey
 
 			await dbQuery(
 				`
@@ -780,15 +787,15 @@ async function reportProxyFallbackDomain({
 				]
 			)
 		} catch (dbErr) {
-			console.warn('[proxyFallback] 数据库记录失败，降级使用内存冷却:', dbErr.message)
-			const prev = memoryNotifiedHosts.get(resolvedHost) || 0
-			shouldNotify = nowMs - prev >= FALLBACK_NOTIFY_COOLDOWN_MS
-			if (shouldNotify) memoryNotifiedHosts.set(resolvedHost, nowMs)
+			console.warn('[proxyFallback] 数据库记录失败，降级使用内存去重:', dbErr.message)
+			const prevDateKey = memoryNotifiedHosts.get(resolvedHost) || ''
+			shouldNotify = prevDateKey !== todayDateKey
+			if (shouldNotify) memoryNotifiedHosts.set(resolvedHost, todayDateKey)
 		}
 	} else {
-		const prev = memoryNotifiedHosts.get(resolvedHost) || 0
-		shouldNotify = nowMs - prev >= FALLBACK_NOTIFY_COOLDOWN_MS
-		if (shouldNotify) memoryNotifiedHosts.set(resolvedHost, nowMs)
+		const prevDateKey = memoryNotifiedHosts.get(resolvedHost) || ''
+		shouldNotify = prevDateKey !== todayDateKey
+		if (shouldNotify) memoryNotifiedHosts.set(resolvedHost, todayDateKey)
 	}
 
 	if (!shouldNotify) {
@@ -796,7 +803,7 @@ async function reportProxyFallbackDomain({
 			accepted: true,
 			notified: false,
 			host: resolvedHost,
-			reason: 'cooldown_active'
+			reason: 'daily_limit_reached'
 		}
 	}
 
@@ -815,7 +822,7 @@ async function reportProxyFallbackDomain({
 		'',
 		'配置建议：',
 		`1. 微信小程序后台 -> 开发管理 -> 服务器域名 -> downloadFile 合法域名（上限 200 个）：添加 https://${resolvedHost}`,
-		'2. 同步补充到项目 config/direct-domains.json 并提交（自动同步 OSS 热生效，同域名 24 小时内仅提醒一次）'
+		'2. 同步补充到项目 config/direct-domains.json 并提交（自动同步 OSS 热生效，同域名每天最多提醒一次）'
 	].join('\n')
 
 	const html = `
@@ -834,7 +841,7 @@ async function reportProxyFallbackDomain({
 				</tbody>
 			</table>
 			<p style="margin-top:14px;font-size:12px;color:#64748b;">
-				提示：同一域名 24 小时内最多发送 1 封提醒邮件。配置到微信小程序 <code>downloadFile</code> 合法域名后，同步更新 <code>config/direct-domains.json</code> 并提交（自动同步 OSS）即可停止该域名提醒。
+				提示：同一域名每天最多发送 1 封提醒邮件。配置到微信小程序 <code>downloadFile</code> 合法域名后，同步更新 <code>config/direct-domains.json</code> 并提交（自动同步 OSS）即可停止该域名提醒。
 			</p>
 		</div>
 	`
