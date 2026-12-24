@@ -174,7 +174,21 @@ async function handleMediaProxy(ctx, { asDownloadStream = false } = {}) {
 				`attachment; filename="${encodeURIComponent(title || 'video')}.mp4"`
 			)
 		} else {
-			const fileName = path.basename(url.split('?')[0]) || 'file'
+			let fileName = 'file'
+			try {
+				fileName = path.basename(new URL(url).pathname) || 'file'
+			} catch {
+				fileName = path.basename(String(url).split(/[?#]/)[0]) || 'file'
+			}
+			const upstreamCt = String(response.headers['content-type'] || '').trim()
+			const isGenericCt = !upstreamCt || /^application\/octet-stream\b/i.test(upstreamCt)
+			const normalizedCt =
+				mediaType === 'video' && isGenericCt
+					? 'video/mp4'
+					: upstreamCt || 'application/octet-stream'
+			if (mediaType === 'video' && !/\.(mp4|mov|m4v|3gp)$/i.test(fileName)) {
+				fileName = `${fileName}.mp4`
+			}
 			ctx.status = response.status === 206 ? 206 : 200
 			ctx.set('Accept-Ranges', response.headers['accept-ranges'] || 'bytes')
 			if (response.headers['content-range']) {
@@ -183,7 +197,7 @@ async function handleMediaProxy(ctx, { asDownloadStream = false } = {}) {
 			if (response.status !== 206) {
 				ctx.set('Content-Disposition', `attachment; filename="${fileName}"`)
 			}
-			ctx.set('Content-Type', response.headers['content-type'] || 'application/octet-stream')
+			ctx.set('Content-Type', normalizedCt)
 		}
 
 		if (contentLength) {

@@ -344,6 +344,15 @@ export default {
 					'Content-Disposition',
 					`attachment; filename="${encodeURIComponent(title)}.mp4"`
 				)
+			} else {
+				const reqMediaType = reqUrl.searchParams.get('mediaType') || ''
+				const upstreamCt = String(respHeaders.get('Content-Type') || '').trim()
+				if (
+					reqMediaType === 'video' &&
+					(!upstreamCt || /^application\/octet-stream\b/i.test(upstreamCt))
+				) {
+					respHeaders.set('Content-Type', 'video/mp4')
+				}
 			}
 
 			return new Response(upstream.body, { status: upstream.status, headers: respHeaders })

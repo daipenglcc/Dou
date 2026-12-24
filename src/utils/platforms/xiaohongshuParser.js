@@ -25,14 +25,67 @@ const MOBILE_HEADERS = {
 }
 
 // 小红书原生无水印视频/原图官方 CDN（固定子域名，实测微信 Referer 与 Web CORS 均放行）
-// 实测华为云/阿里云 CDN 在 Vercel 香港与国内双端连通性最好，百度云与 bak 节点并发竞速兜底
+// 实测阿里云 CDN 对 pre_post 无后缀原片规范返回 Content-Type: video/mp4（hw/bd/bak 可能透传 application/octet-stream 导致老版小程序相册保存失败），优先作为主力节点
 const ORIGIN_VIDEO_CDN_HOSTS = [
-	'sns-video-hw.xhscdn.com',
 	'sns-video-al.xhscdn.com',
+	'sns-video-hw.xhscdn.com',
 	'sns-video-bd.xhscdn.com',
 	'sns-bak-v1.xhscdn.com'
 ]
 const ORIGIN_IMAGE_CDN_HOST = 'sns-img-bd.xhscdn.com'
+
+/**
+ * 判断视频地址是否具备标准视频 MIME 或文件扩展名
+ * （微信 wx.downloadFile 未传 filePath 时，若既无 .mp4 后缀又是 application/octet-stream，保存相册会校验失败）
+ */
+function hasValidVideoMimeOrExt(url, contentType) {
+	const ct = String(contentType || '').toLowerCase()
+	if (ct.startsWith('video/')) return true
+	try {
+		const pathname = new URL(url).pathname.toLowerCase()
+		return /\.(mp4|mov|m4v|3gp)$/.test(pathname)
+	} catch {
+		return /\.(mp4|mov|m4v|3gp)(?:[?#]|$)/i.test(String(url || ''))
+	}
+}
+
+/**
+ * 并发探测备用 CDN 节点：首个命中标准 video/* MIME 或视频扩展名的节点立即胜出，
+ * 全部非标准 MIME 时回退首个可用的原片结果
+ */
+function pickBestOriginCandidate(promises, initialFallback = null) {
+	return new Promise((resolve) => {
+		let fallback = initialFallback
+		let remaining = promises.length
+		let settled = false
+
+		if (remaining === 0) {
+			resolve(fallback)
+			return
+		}
+
+		for (const p of promises) {
+			Promise.resolve(p)
+				.then((res) => {
+					if (settled || !res) return
+					if (res.hasVideoType) {
+						settled = true
+						resolve(res)
+						return
+					}
+					if (!fallback) fallback = res
+				})
+				.catch(() => {})
+				.finally(() => {
+					remaining -= 1
+					if (!settled && remaining === 0) {
+						settled = true
+						resolve(fallback)
+					}
+				})
+		}
+	})
+}
 
 /**
  * 解析小红书计数字符串（支持 "3,607"、"32.1K"、"1.2万" 等格式）
@@ -220,8 +273,8 @@ class XiaohongshuParser {
 	}
 
 	/**
-	 * 优先探测主力固定直连域名 sns-video-hw.xhscdn.com（保持直连域名稳定、避免无谓抖动），
-	 * 主力不可达时再并发竞速 al / bd / bak-v1 兜底
+	 * 优先探测主力固定直连域名 sns-video-al.xhscdn.com（规范返回 video/mp4 且直连稳定），
+	 * 主力不可达或返回 application/octet-stream 无后缀原片时，并发竞速 hw / bd / bak-v1 优先寻找 video/* 节点兜底
 	 */
 	async probeOriginVideoUrl(originVideoKey) {
 		const cleanKey = String(originVideoKey || '')
@@ -243,29 +296,33 @@ class XiaohongshuParser {
 					: null
 				return {
 					url: candidateUrl,
-					size: Number.isFinite(len) && len > 0 ? len : null
+					size: Number.isFinite(len) && len > 0 ? len : null,
+					contentType: ct,
+					hasVideoType: hasValidVideoMimeOrExt(candidateUrl, ct)
 				}
 			}
 			throw new Error(`HTTP ${resp.status}`)
 		}
 
 		const [primaryHost, ...backupHosts] = ORIGIN_VIDEO_CDN_HOSTS
+		let primaryFallback = null
 		try {
-			return await probeHost(primaryHost, 2500)
+			const primaryRes = await probeHost(primaryHost, 2500)
+			if (primaryRes.hasVideoType) return primaryRes
+			primaryFallback = primaryRes
 		} catch {
 			// 主力域名偶发不可达，并发竞速其余官方 CDN 兜底
 		}
 
-		try {
-			return await Promise.any(backupHosts.map((host) => probeHost(host, 4500)))
-		} catch {
-			return null
-		}
+		return pickBestOriginCandidate(
+			backupHosts.map((host) => probeHost(host, 4500)),
+			primaryFallback
+		)
 	}
 
 	/**
 	 * 四级无水印视频地址优选链：
-	 * 1. consumer.originVideoKey 原生无水印原画 MP4（若超过单文件下载上限则自动优先改选体积合适的无水印转码流）
+	 * 1. consumer.originVideoKey 原生无水印原画 MP4（超限或全节点均缺少 video/* 与扩展名时自动优先改选合规无水印转码流）
 	 * 2. 无水印 H.264 转码流（排除 MINI_APP_259 带水印流，如 Desktop _258.mp4）
 	 * 3. 无水印 H.265 / AV1 转码流（如 Mobile MP4_WEB_537_h5 / X265_MP4_WEB_520_h5）
 	 * 4. 兜底流（保留原有 MINI_APP_259 / video.url，保证永不解析失败）
@@ -300,40 +357,65 @@ class XiaohongshuParser {
 		// 策略 1：优先获取 originVideoKey 原生完全无水印直链
 		const originKey = videoObj?.consumer?.originVideoKey
 		let oversizedOrigin = null
+		let missingMimeOrigin = null
 		if (originKey) {
 			const originRes = await this.probeOriginVideoUrl(originKey)
 			if (originRes) {
-				if (withinLimit(originRes)) {
+				if (withinLimit(originRes) && originRes.hasVideoType) {
 					console.log(
 						'[XiaohongshuParser] 命中原生无水印视频 originVideoKey:',
 						originRes.url
 					)
 					return originRes
 				}
-				console.log(
-					`[XiaohongshuParser] originVideoKey 原片体积过大 (${originRes.size}B > ${maxDownloadSizeBytes}B)，优先改选合规体积的无水印转码流`
-				)
-				oversizedOrigin = originRes
+				if (!withinLimit(originRes)) {
+					console.log(
+						`[XiaohongshuParser] originVideoKey 原片体积过大 (${originRes.size}B > ${maxDownloadSizeBytes}B)，优先改选合规体积的无水印转码流`
+					)
+					oversizedOrigin = originRes
+				} else {
+					console.log(
+						`[XiaohongshuParser] originVideoKey 全节点均缺少标准视频 MIME/后缀 (${originRes.contentType || 'unknown'})，优先改选带 .mp4 的无水印转码流`
+					)
+					missingMimeOrigin = originRes
+				}
 			}
 		}
 
-		// 策略 2：无水印 H.264 转码流（优先合规体积）
-		const bestCleanH264 = cleanH264.find(withinLimit) || cleanH264[0]
+		const isPreferredTranscode = (item) =>
+			withinLimit(item) && (!missingMimeOrigin || hasValidVideoMimeOrExt(item.url))
+
+		// 策略 2：无水印 H.264 转码流（优先合规体积；若已有原片待回退，仅在转码流合规且满足后缀要求时替换）
+		const bestCleanH264 =
+			cleanH264.find(isPreferredTranscode) ||
+			(!missingMimeOrigin && !oversizedOrigin ? cleanH264[0] : null)
 		if (bestCleanH264) {
 			console.log('[XiaohongshuParser] 命中无水印 H.264 流:', bestCleanH264.url)
 			return bestCleanH264
 		}
 
 		// 策略 3：无水印 H.265 / AV1 转码流（Mobile H5 如 537 / 520，实测无水印且体积小）
-		const bestCleanOther = cleanOther.find(withinLimit) || cleanOther[0]
+		const bestCleanOther =
+			cleanOther.find(isPreferredTranscode) ||
+			(!missingMimeOrigin && !oversizedOrigin ? cleanOther[0] : null)
 		if (bestCleanOther) {
 			console.log('[XiaohongshuParser] 命中无水印 H.265/AV1 流:', bestCleanOther.url)
 			return bestCleanOther
 		}
 
-		// 若原片可用但之前因超限被暂存且无更小无水印流，仍优先返回无水印原片
+		// 若原片可用但之前因缺少视频 MIME 或超限被暂存且无更合适无水印流，仍优先返回无水印原片
+		if (missingMimeOrigin) {
+			return missingMimeOrigin
+		}
 		if (oversizedOrigin) {
 			return oversizedOrigin
+		}
+
+		// 若无原片且无合规转码流，兜底使用超限无水印转码流（仍优于带水印流）
+		const fallbackClean = cleanH264[0] || cleanOther[0]
+		if (fallbackClean) {
+			console.log('[XiaohongshuParser] 兜底使用无水印转码流:', fallbackClean.url)
+			return fallbackClean
 		}
 
 		// 策略 4：最后兜底（保留原有 MINI_APP_259 等流，确保不解析失败）

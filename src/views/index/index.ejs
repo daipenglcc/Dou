@@ -2144,7 +2144,7 @@
 					const videoProxySrc = computed(() => {
 						if (!rawVideoUrl.value) return '';
 						if (parseResult.value?.platform === 'bilibili') {
-							return `${WORKER_BASE}/api/proxyFile?url=${encodeURIComponent(rawVideoUrl.value)}`;
+							return `${WORKER_BASE}/api/proxyFile?url=${encodeURIComponent(rawVideoUrl.value)}&mediaType=video`;
 						}
 						return rawVideoUrl.value;
 					});

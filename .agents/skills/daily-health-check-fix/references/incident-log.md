@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | **抖音 · 视频** | `aweme/detail` 触发 Argus 403 风控；`_ROUTER_DATA` 下线 `videoInfoRes` | 优先调用 `iesdouyin` `slidesinfo` API，并直接读取 `data_size` 跳过 `HEAD` |
 | **抖音 · 图集** | Vercel 云主机 IP 被 `/note/` 页面拦截；JSON-LD 偶发空 `url_list` | `src/` 解析器双出口 IP 池（Vercel 直连 + Cloudflare `/api/edge-fetch` 受限白名单中继）× 双域名（`iesdouyin`/`douyin`）× 5 蜘蛛 UA 分批竞速 + `slidesinfo`/`detail`/`_ROUTER_DATA` 逐级兜底 + 强制校验 `images.length > 0` |
-| **小红书 · 视频/图集** | Vercel AWS `hkg1` 访问短链 `xhslink.cn` 被静默丢包超时，且 Mobile H5 的 `h264[0]`（`MINI_APP_259`）带小红书 Logo+作者名水印、海外图集 `!rnh5jpg` 带 `rednote` 水印 | 短链双出口 302 展开 + 四级多 IP 落地页抓取（Mobile H5 优先）；视频四级无水印优选（`consumer.originVideoKey` 原生无水印 `sns-video-bd.xhscdn.com` → 无水印 H.264 → 无水印 H.265/AV1 → 原 `MINI_APP_259` 末级兜底，超 100MB 自动降选合规无水印流）；图集优先 `fileId` 拼 `sns-img-bd.xhscdn.com` 无水印原图 |
+| **小红书 · 视频/图集** | Vercel AWS `hkg1` 访问短链 `xhslink.cn` 被静默丢包超时；Mobile H5 的 `h264[0]`（`MINI_APP_259`）带水印；部分 `pre_post/` 原片无 `.mp4` 后缀且 `hw`/`bd`/`bak` CDN 透传 `application/octet-stream` 导致小程序相册保存失败 | 短链双出口 302 展开 + 四级多 IP 落地页抓取（Mobile H5 优先）；视频四级无水印优选（`consumer.originVideoKey` 优先 `sns-video-al.xhscdn.com` 且自动竞速校验 `video/*` MIME 或视频扩展名，超 100MB 或全节点缺视频 MIME 时改选合规无水印转码流 → 无水印 H.264 → 无水印 H.265/AV1 → 原 `MINI_APP_259` 末级兜底）；代理接口遇视频 `application/octet-stream` 自动补 `video/mp4`；图集优先 `fileId` 拼 `sns-img-bd.xhscdn.com` 无水印原图 |
 | **快手 · 视频/图集** | 页面结构变动，视频地址嵌套层级不固定 | 递归搜索 `window.INIT_STATE` 中含 `mainMvUrls` / 图集字段的对象 |
 | **哔哩哔哩 · 视频** | Cloudflare IP 访问 `m.bilibili.com` 返 `HTTP 412`；视频流防盗链 `403` | Worker 优先调官方 JSON API (`api.bilibili.com/x/web-interface/view`)，遇风控自动回源 Vercel；代理与健康检查自动补 `Referer: https://www.bilibili.com/` |
 | **今日头条 · 视频** | 抓 HTML 只能拿到网页链接而非真实 MP4 | 改用 `m.toutiao.com/i{id}/info/v2/` + Base64 解码 `play_auth_token_v2` 换取 `vod.bytedanceapi.com` 真实 MP4 直链 |
@@ -19,6 +19,16 @@
 ---
 
 ## 历次故障修复记录
+
+### 2026-12-24 | 小红书 · 视频 — `pre_post/` 无后缀原片直连 `application/octet-stream` 导致小程序保存相册失败
+- **问题反馈**：DouMP 小程序解析小红书视频 `https://xhslink.com/o/3kSlc2NXi9P`（《同一轮月亮》），直连下载到 100% 后提示「保存失败，请授权相册权限」，但其他视频均正常。
+- **根因分类**：`D / C` — 该视频 `originVideoKey` 为无扩展名路径 `pre_post/1040g2t03294ld11d527g4a4o3f9n9nvh067mro0`（`ffprobe` 确认为标准 H.264+AAC MP4，86.2MB）。此前排第 1 的主力节点 `sns-video-hw.xhscdn.com`（以及 `bd`/`bak-v1`）透传源站 `Content-Type: application/octet-stream`，而 `sns-video-al.xhscdn.com` 会规范返回 `Content-Type: video/mp4`。小程序端 `wx.downloadFile` 未指定 `.mp4` 的 `filePath`，在既无后缀又非 `video/*` MIME 时生成无扩展名临时文件，导致 `wx.saveVideoToPhotosAlbum` 校验失败，且 `fail` 回调未区分错误原因一律误报相册权限不足。
+- **修复与兜底措施**：
+  - `src/utils/platforms/xiaohongshuParser.js`：将 `sns-video-al.xhscdn.com` 调为 `ORIGIN_VIDEO_CDN_HOSTS` 首位主力节点；`probeOriginVideoUrl()` 增加 `hasValidVideoMimeOrExt()` 校验与 `pickBestOriginCandidate()` 并发优选，若主力返回无后缀 `application/octet-stream` 自动竞速其余节点优先选取 `video/*` 节点；若全节点均缺少视频 MIME 与后缀，在 `resolveBestVideoUrl()` 中优先改选带 `.mp4` 的合规无水印转码流，无更优流时再回退原片。
+  - `src/routes/video.js` 与 `cf-worker/worker.js`：`/api/proxyFile` 当 `mediaType=video` 且上游返回 `application/octet-stream` 或缺失 `Content-Type` 时，自动规范修正为 `video/mp4`（源站同时补全 `.mp4` 文件名后缀）。
+  - 小程序端 `DouMP/pages/detail/detail.js`：视频下载显式传入 `${wx.env.USER_DATA_PATH}/dou_video_*.mp4` 确保后缀完整，下载前清理历史残留、保存 `complete` 与页面 `onUnload` 自动 `unlink` 防爆 200MB 配额，配额不足时自动回退微信默认临时目录；`wx.saveVideoToPhotosAlbum` 失败按 `errMsg` 精准区分相册权限、取消、空间不足、格式不支持与其他错误。
+- **涉及文件**：`src/utils/platforms/xiaohongshuParser.js`、`src/routes/video.js`、`cf-worker/worker.js`、`DouMP/pages/detail/detail.js`
+- **验证结果**：`npm run lint` 通过；`https://xhslink.com/o/3kSlc2NXi9P` 解析返回 `sns-video-al.xhscdn.com` 直连（`directFlag: true`，微信 Referer & CORS 均 `200 video/mp4`）；小红书示例视频与图集回归正常；`DouMP/pages/detail/detail.js` 语法检查与 4 项下载/清理/回退/错误分支模拟测试全通。
 
 ### 2026-12-07 | 全平台首次解析提速 & 哔哩哔哩解析多级兜底增强
 - **问题反馈**：冷态首次解析耗时偏长（实测 `douyin.vues.cn` 套了 Cloudflare 小黄云绕路 + Worker MISS 同步等待 Neon 写库 + `resolveRedirectUrl` 多跳下载并丢弃整页 HTML + B 站丢弃 `durl.size` 触发无 Referer `HEAD` 403）。
