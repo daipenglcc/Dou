@@ -9,6 +9,9 @@
  * - 仅在新增全新主域名后缀（ALLOWED_HOST_SUFFIXES）时，需同步更新 cf-worker/worker.js
  */
 
+const axios = require('axios')
+const localDirectDomains = require('../../config/direct-domains.json')
+
 // 允许代理的官方媒体 CDN 主域名后缀（与 cf-worker/worker.js 保持一致，防接口滥用）
 const ALLOWED_HOST_SUFFIXES = [
 	'douyinpic.com',
@@ -47,85 +50,94 @@ const ALLOWED_HOST_SUFFIXES = [
 // 已知因强防盗链（Referer 校验）必然需要走代理的域名特征（如 B 站）
 const ALWAYS_PROXY_HOST_PATTERN = /bilivideo\.|hdslb\.com|akamaized\.net|bilibili\.com/i
 
-// 基于现有各平台示例链接（国内外节点双端实测）提取的精确直连子域名清单
-const DIRECT_DOMAINS = [
-	// 抖音 / 今日头条（视频）
-	'v3-dy-o.zjcdn.com',
-	'v5-dy-o.zjcdn.com',
-	'v9-dy-o.zjcdn.com',
-	'v5-dy-ov-experiment.zjcdn.com',
-	'v5-se-gddgtc-default.365yg.com',
-	'v5-se-jltc-default.365yg.com',
-	'v95-aw-default.365yg.com',
-	'v1-default.365yg.com',
-	'v2-default.365yg.com',
-	'v3-default.365yg.com',
-	'v4-default.365yg.com',
-	'v5-default.365yg.com',
-	'v6-default.365yg.com',
-	'v7-default.365yg.com',
-	'v8-default.365yg.com',
-	'v9-default.365yg.com',
-	'v10-default.365yg.com',
-	'v11-default.365yg.com',
-	'v12-default.365yg.com',
-	'v13-default.365yg.com',
-	'v14-default.365yg.com',
-	'v15-default.365yg.com',
-	'v16-default.365yg.com',
-	'v17-default.365yg.com',
-	'v18-default.365yg.com',
-	'v19-default.365yg.com',
-	'v20-default.365yg.com',
-	'v21-default.365yg.com',
-	'v22-default.365yg.com',
-	'v23-default.365yg.com',
-	'v24-default.365yg.com',
-	'v25-default.365yg.com',
-	'v26-default.365yg.com',
-	// 抖音 / 今日头条（图集与封面）
-	'p3-pc-sign.douyinpic.com',
-	'p6-pc-sign.douyinpic.com',
-	'p9-pc-sign.douyinpic.com',
-	'p11-pc-sign.douyinpic.com',
-	'p26-pc-sign.douyinpic.com',
-	'p5-ex-gddgtc-sign.douyinpic.com',
-	'p3-sign.douyinpic.com',
-	'p6-sign.douyinpic.com',
-	'p9-sign.douyinpic.com',
-	'p11-sign.douyinpic.com',
-	'p26-sign.douyinpic.com',
-	'1aaapdvq9v7ro58h12qx6qr7pivqp7q6vyrtk5j3nnq.bdcgslb.com',
-	// 小红书（视频、图集与封面）
-	'sns-video-hw.xhscdn.com',
-	'sns-video-al.xhscdn.com',
-	'sns-video-bd.xhscdn.com',
-	'sns-video-qc.xhscdn.com',
-	'sns-video-v6.xhscdn.com',
-	'sns-bak-v1.xhscdn.com',
-	'sns-img-bd.xhscdn.com',
-	'sns-webpic-qc.xhscdn.com',
-	'sns-v14.rednotecdn.com',
-	// 快手（视频、图集与封面）
-	'txmov2.a.kwimgs.com',
-	'tymov2.a.kwimgs.com',
-	'alimov2.a.kwimgs.com',
-	'p1.a.yximgs.com',
-	'p2.a.yximgs.com',
-	'p3.a.yximgs.com',
-	'p4.a.yximgs.com',
-	'p5.a.yximgs.com',
-	'p6.a.yximgs.com',
-	'p7.a.yximgs.com',
-	'p8.a.yximgs.com',
-	'p9.a.yximgs.com',
-	'p10.a.yximgs.com',
-	'p11.a.yximgs.com',
-	'p12.a.yximgs.com',
-	'p23.a.yximgs.com'
-]
+// 默认阿里云 OSS 远程直连域名配置地址（支持环境变量 DIRECT_DOMAINS_OSS_URL 覆盖，设为 off 可禁用远程拉取）
+const DEFAULT_DIRECT_DOMAINS_OSS_URL =
+	'https://daipeng2020.oss-cn-beijing.aliyuncs.com/douyin/config/direct-domains.json'
+const OSS_REFRESH_INTERVAL_MS = 5 * 60 * 1000
 
-const DIRECT_DOMAIN_SET = new Set(DIRECT_DOMAINS.map((d) => d.toLowerCase()))
+const BASE_DIRECT_DOMAINS = Array.isArray(localDirectDomains)
+	? localDirectDomains.map((d) => String(d).trim().toLowerCase()).filter(Boolean)
+	: []
+
+// 运行时生效的直连子域名清单（原地更新数组，确保已解构引用的模块也能实时读取最新值）
+const DIRECT_DOMAINS = [...BASE_DIRECT_DOMAINS]
+let directDomainSet = new Set(DIRECT_DOMAINS)
+let lastOssRefreshAt = 0
+let ossRefreshInFlight = null
+
+function applyDirectDomains(domains) {
+	const merged = Array.from(
+		new Set([...BASE_DIRECT_DOMAINS, ...domains.map((d) => extractHostname(d)).filter(Boolean)])
+	)
+	DIRECT_DOMAINS.splice(0, DIRECT_DOMAINS.length, ...merged)
+	directDomainSet = new Set(merged)
+	return merged
+}
+
+function getDirectDomainsOssUrl() {
+	const raw = (process.env.DIRECT_DOMAINS_OSS_URL || DEFAULT_DIRECT_DOMAINS_OSS_URL).trim()
+	if (!raw || raw.toLowerCase() === 'off' || raw === '0') return ''
+	return raw
+}
+
+/**
+ * 从阿里云 OSS 热拉取最新直连白名单（追加时间戳+随机串防缓存，失败自动保留当前列表）
+ */
+async function refreshDirectDomainsFromOss({ force = false } = {}) {
+	const baseUrl = getDirectDomainsOssUrl()
+	if (!baseUrl) {
+		return { updated: false, source: 'local', count: DIRECT_DOMAINS.length }
+	}
+	const now = Date.now()
+	if (!force && lastOssRefreshAt && now - lastOssRefreshAt < OSS_REFRESH_INTERVAL_MS) {
+		return { updated: false, source: 'cache', count: DIRECT_DOMAINS.length }
+	}
+	if (ossRefreshInFlight) return ossRefreshInFlight
+
+	ossRefreshInFlight = (async () => {
+		try {
+			const sep = baseUrl.includes('?') ? '&' : '?'
+			const rand = Math.random().toString(36).slice(2, 8)
+			const bustUrl = `${baseUrl}${sep}t=${Date.now()}&r=${rand}`
+			const resp = await axios.get(bustUrl, {
+				timeout: 6000,
+				headers: {
+					'Cache-Control': 'no-cache',
+					Pragma: 'no-cache'
+				},
+				validateStatus: () => true
+			})
+			if (resp.status !== 200 || !Array.isArray(resp.data)) {
+				throw new Error(`HTTP ${resp.status} 或 JSON 格式非数组`)
+			}
+			const merged = applyDirectDomains(resp.data)
+			lastOssRefreshAt = Date.now()
+			return { updated: true, source: 'oss', count: merged.length }
+		} catch (err) {
+			console.warn('[directDomains] 从 OSS 拉取白名单失败，继续使用当前列表:', err.message)
+			return {
+				updated: false,
+				source: 'fallback',
+				error: err.message,
+				count: DIRECT_DOMAINS.length
+			}
+		} finally {
+			ossRefreshInFlight = null
+		}
+	})()
+
+	return ossRefreshInFlight
+}
+
+function startDirectDomainsAutoRefresh() {
+	if (!getDirectDomainsOssUrl()) return null
+	refreshDirectDomainsFromOss({ force: true }).catch(() => {})
+	const timer = setInterval(() => {
+		refreshDirectDomainsFromOss({ force: true }).catch(() => {})
+	}, OSS_REFRESH_INTERVAL_MS)
+	if (typeof timer.unref === 'function') timer.unref()
+	return timer
+}
 
 // 单文件下载大小限制配置（单位：MB；支持通过环境变量 MAX_DOWNLOAD_SIZE_MB 覆盖，设为 0 表示不限制）
 const DEFAULT_MAX_DOWNLOAD_SIZE_MB = 100
@@ -177,7 +189,7 @@ function isAlwaysProxyHost(urlOrHost, platform = '') {
 
 function isDirectDomain(urlOrHost) {
 	const h = extractHostname(urlOrHost)
-	return Boolean(h && DIRECT_DOMAIN_SET.has(h))
+	return Boolean(h && directDomainSet.has(h))
 }
 
 /**
@@ -280,9 +292,9 @@ function attachDirectFlags(videoInfo, isDirectMode = true) {
 		: 0
 	videoInfo.project.download_limit_msg =
 		videoInfo.project.type === 'video' &&
-			maxDownloadSizeBytes > 0 &&
-			typeof firstSize === 'number' &&
-			firstSize > maxDownloadSizeBytes
+		maxDownloadSizeBytes > 0 &&
+		typeof firstSize === 'number' &&
+		firstSize > maxDownloadSizeBytes
 			? maxDownloadLimitMsg
 			: ''
 
@@ -301,5 +313,7 @@ module.exports = {
 	isDirectDomain,
 	inferPlatformFromHost,
 	inferMediaTypeFromUrl,
-	attachDirectFlags
+	attachDirectFlags,
+	refreshDirectDomainsFromOss,
+	startDirectDomainsAutoRefresh
 }

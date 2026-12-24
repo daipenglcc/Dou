@@ -19,7 +19,8 @@ const {
 	isAllowedMediaHost,
 	isAlwaysProxyHost,
 	isDirectDomain,
-	attachDirectFlags
+	attachDirectFlags,
+	refreshDirectDomainsFromOss
 } = require('../utils/directDomains')
 
 const router = new Router()
@@ -494,13 +495,18 @@ router.get('/config', (ctx) => {
 	}
 })
 
-// GET /api/direct-domains — 查看当前直连域名白名单
-router.get('/direct-domains', (ctx) => {
+// GET /api/direct-domains — 查看当前直连域名白名单（支持 ?refresh=1 立即从 OSS 热刷新）
+router.get('/direct-domains', async (ctx) => {
+	let refreshResult = null
+	if (String(ctx.query.refresh) === '1') {
+		refreshResult = await refreshDirectDomainsFromOss({ force: true })
+	}
 	ctx.body = {
 		success: true,
 		data: DIRECT_DOMAINS,
 		httpsList: DIRECT_DOMAINS.map((h) => `https://${h}`),
-		config: getDownloadConfig()
+		config: getDownloadConfig(),
+		...(refreshResult ? { refresh: refreshResult } : {})
 	}
 })
 
