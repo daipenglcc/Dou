@@ -32,6 +32,12 @@ router.get('/', async (ctx) => {
 	})
 })
 
+router.get('/domain-stats', async (ctx) => {
+	await ctx.render('stats/domains', {
+		title: '域名碰撞与规律统计 - 天天下载'
+	})
+})
+
 router.get('/robots.txt', (ctx) => {
 	const siteOrigin =
 		ctx.origin && !ctx.origin.includes('localhost') ? ctx.origin : 'https://douyin.vues.cn'

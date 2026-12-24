@@ -29,6 +29,17 @@ const SCHEMA_SQL = `
 		created_at TEXT DEFAULT (datetime('now', '+8 hours')),
 		updated_at TEXT DEFAULT (datetime('now', '+8 hours'))
 	);
+	CREATE TABLE IF NOT EXISTS domain_hit_stats (
+		host TEXT PRIMARY KEY,
+		platform TEXT DEFAULT 'unknown',
+		media_type TEXT DEFAULT 'unknown',
+		hit_count INTEGER DEFAULT 0,
+		fallback_count INTEGER DEFAULT 0,
+		first_seen_at TEXT DEFAULT (datetime('now', '+8 hours')),
+		last_seen_at TEXT DEFAULT (datetime('now', '+8 hours'))
+	);
+	CREATE INDEX IF NOT EXISTS idx_domain_hit_stats_count
+		ON domain_hit_stats (hit_count DESC, last_seen_at DESC);
 `
 
 let db = null

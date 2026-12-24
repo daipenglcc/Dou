@@ -12,6 +12,7 @@ const {
 } = require('../utils/healthCheck')
 const { EXAMPLE_LINKS } = require('../utils/examples')
 const { getMpConfig, getPlatformMeta } = require('../utils/mpConfig')
+const { recordParsedDomainsAsync, getDomainStatsReport } = require('../utils/domainStats')
 const {
 	DIRECT_DOMAINS,
 	getDownloadConfig,
@@ -268,6 +269,7 @@ router.post('/parse', async (ctx) => {
 				url: inputText,
 				title: cached.data?.project?.title || cached.data?.project?.desc
 			})
+			recordParsedDomainsAsync(cached.data)
 			ctx.set('X-Cache', 'HIT')
 			ctx.body = cached
 			return
@@ -307,6 +309,7 @@ router.post('/parse', async (ctx) => {
 			url: inputText,
 			title: videoInfo.project?.title || videoInfo.project?.desc
 		})
+		recordParsedDomainsAsync(videoInfo)
 
 		const payload = {
 			success: true,
@@ -492,6 +495,21 @@ router.get('/config', (ctx) => {
 			directDomains: DIRECT_DOMAINS,
 			mpConfig: getMpConfig()
 		}
+	}
+})
+
+// GET /api/domain-stats — 域名碰撞频率、规律聚合与未使用域名分析
+router.get('/domain-stats', async (ctx) => {
+	try {
+		const report = await getDomainStatsReport()
+		ctx.body = {
+			success: true,
+			data: report
+		}
+	} catch (e) {
+		console.error('Get domain stats error:', e.message)
+		ctx.status = 500
+		ctx.body = { success: false, error: '获取域名统计失败' }
 	}
 })
 

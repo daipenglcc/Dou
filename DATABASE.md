@@ -8,7 +8,7 @@
 
 ---
 
-## 一、数据表说明（共 2 张表）
+## 一、数据表说明（共 3 张表）
 
 ### 1. `parse_records` — 解析历史记录表
 
@@ -49,9 +49,47 @@
 | `created_at` | `TEXT` | 首次发现时间 |
 | `updated_at` | `TEXT` | 最近一次触发时间 |
 
+### 3. `domain_hit_stats` — 域名碰撞频率与活跃度统计表
+
+记录每次解析命中的真实媒体 CDN 域名及降级次数，用于 [https://douyin.vues.cn/domain-stats](https://douyin.vues.cn/domain-stats) 看板分析高频主力域名、CDN 命名规律与长期 0 命中的冗余域名。
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `host` | `TEXT PRIMARY KEY` | 真实媒体 CDN 子域名（主键） |
+| `platform` | `TEXT` | 所属平台 |
+| `media_type` | `TEXT` | 媒体类型（`video` / `image`） |
+| `hit_count` | `INTEGER` | 解析命中次数 |
+| `fallback_count` | `INTEGER` | 触发代理降级次数 |
+| `first_seen_at` | `TEXT` | 首次命中时间（北京时间） |
+| `last_seen_at` | `TEXT` | 最近一次命中时间（北京时间） |
+
 ---
 
-## 二、什么是 SQLite 的 WAL 模式？
+## 二、如何查看 SQLite 数据库数据？
+
+### 方式 1：浏览器直接看线上可视化页面（最省事）
+- 域名碰撞频率、命名规律与 0 命中域名：打开 https://douyin.vues.cn/domain-stats
+- 解析历史记录：打开首页「历史记录」或 https://douyin.vues.cn/api/records?page=1&pageSize=20
+
+### 方式 2：服务器上终端一行命令直查（不下载文件）
+```bash
+# 查看 3 张表各自的总行数
+docker exec dou-api node -e "const {query,closeDB}=require('./src/utils/db'); Promise.all(['parse_records','proxy_fallback_domains','domain_hit_stats'].map(async t=>[t,(await query('SELECT COUNT(*) AS c FROM '+t)).rows[0].c])).then(r=>{console.table(Object.fromEntries(r));closeDB();});"
+
+# 查看最近 10 条解析记录
+docker exec dou-api node -e "const {query,closeDB}=require('./src/utils/db'); query('SELECT id,platform,media_type,substr(title,1,20) AS title,created_at FROM parse_records ORDER BY id DESC LIMIT 10').then(r=>{console.table(r.rows);closeDB();});"
+
+# 查看命中最高的 15 个 CDN 域名
+docker exec dou-api node -e "const {query,closeDB}=require('./src/utils/db'); query('SELECT host,platform,hit_count,fallback_count,last_seen_at FROM domain_hit_stats ORDER BY hit_count DESC LIMIT 15').then(r=>{console.table(r.rows);closeDB();});"
+```
+
+### 方式 3：Mac 本地图形界面查看（像 Excel 一样浏览/写 SQL）
+- **VS Code / Cursor 插件**：安装免费插件 **`SQLite Viewer`**，直接点击本地 `data/dou.sqlite` 即可在编辑器内可视化浏览全部表数据；
+- **独立桌面软件**：下载免费开源的 **DB Browser for SQLite** 或 **TablePlus**，直接拖入 `data/dou.sqlite`（或每天凌晨 3 点邮箱收到的备份解压后的 `.sqlite` 文件）即可图形化查看和筛选。
+
+---
+
+## 三、什么是 SQLite 的 WAL 模式？
 
 **WAL（Write-Ahead Logging，预写日志模式）**是 SQLite 官方推荐给 Web 服务的高性能模式：
 
@@ -67,7 +105,7 @@
 
 ---
 
-## 三、Docker 持久化挂载（避坑重点）
+## 四、Docker 持久化挂载（避坑重点）
 
 **必须挂载整个 `data/` 目录，严禁只挂载单个 `dou.sqlite` 文件**：
 
@@ -80,7 +118,7 @@
 
 ---
 
-## 四、首次迁移与日常备份/拉取
+## 五、首次迁移与日常备份/拉取
 
 ### 1. 数据边界原则
 

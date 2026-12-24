@@ -11,8 +11,27 @@
 
 ## 生产架构
 
-- **主站业务源站（自有 Linux 服务器 · Docker `7777` 端口，`https://douyin.vues.cn`）**：`src/` 承载全部解析器、内存缓存、配置、本地 SQLite 数据存储与每日定时自检邮件通知。
+- **主站业务源站（自有 Linux 服务器 · Docker `7777` 端口，`https://douyin.vues.cn`）**：`src/` 承载全部解析器、内存缓存、配置、本地 SQLite 数据存储与每日定时自检/备份邮件通知；外部通过腾讯云 EdgeOne Pages 边缘函数免备案提供 HTTPS 入口。
 - **极简边缘代理网关（Cloudflare Worker，`https://download.vues.cn`）**：`cf-worker/worker.js` 仅负责大文件流式下载代理（省服务器带宽）、风控兜底边缘抓取中继与兼容透传。
+- **直连白名单远程托管（阿里云 OSS）**：`config/direct-domains.json` 在 `git commit` 时自动同步上传 OSS 并触发线上秒级热刷新，新增直连域名无需重启 Docker。
+
+---
+
+## 🔗 线上常用入口汇总
+
+| 类别 | 用途 | 链接 |
+| --- | --- | --- |
+| **Web 页面** | 解析工具首页 | https://douyin.vues.cn/ |
+| **运维看板** | CDN 域名碰撞频率、命名规律与 0 命中统计页 | https://douyin.vues.cn/domain-stats |
+| **白名单接口** | 查看当前直连域名白名单 | https://douyin.vues.cn/api/direct-domains |
+| **白名单热刷新** | 立即强制从 OSS 拉取最新白名单 | https://douyin.vues.cn/api/direct-domains?refresh=1 |
+| **统计接口** | 获取域名碰撞与规律统计 JSON | https://douyin.vues.cn/api/domain-stats |
+| **配置接口** | 查看大小限制、直连白名单与小程序远程配置 | https://douyin.vues.cn/api/config |
+| **示例接口** | 获取各平台示例链接与 `mpConfig` | https://douyin.vues.cn/api/examples |
+| **历史记录** | 分页查看解析历史记录 | https://douyin.vues.cn/api/records?page=1&pageSize=20 |
+| **解析自检** | 手动触发全平台解析自检（末尾加 `?notify=1` 发邮件） | https://douyin.vues.cn/api/health-check |
+| **代理网关** | Cloudflare Worker 健康检查 | https://download.vues.cn/health |
+| **OSS 源文件** | 阿里云 OSS 直连域名白名单 JSON | https://daipeng2020.oss-cn-beijing.aliyuncs.com/douyin/config/direct-domains.json |
 
 ---
 

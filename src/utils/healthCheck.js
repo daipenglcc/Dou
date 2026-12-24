@@ -3,6 +3,7 @@ const PlatformProcessor = require('./platformProcessor')
 const { transporter, MAIL_FROM, REPORT_EMAIL } = require('./mailer')
 const { getDB, query: dbQuery } = require('./db')
 const { EXAMPLE_LINKS } = require('./examples')
+const { recordFallbackDomainHitAsync } = require('./domainStats')
 const {
 	extractHostname,
 	isAllowedMediaHost,
@@ -741,6 +742,12 @@ async function reportProxyFallbackDomain({
 	const safeSource = String(source || 'web').slice(0, 30)
 	const safeReason = String(reason || '直连受限降级为代理').slice(0, 300)
 	const safeUrl = String(url || '').slice(0, 1000)
+
+	recordFallbackDomainHitAsync({
+		host: resolvedHost,
+		platform: safePlatform,
+		mediaType: safeMediaType
+	})
 
 	const todayDateKey = getBeijingDateKey(nowMs)
 	let shouldNotify = false

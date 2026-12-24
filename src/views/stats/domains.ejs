@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<title><%= title %></title>
+	<link rel="icon" href="/favicon.ico" />
+	<style>
+		:root {
+			--bg: #f6f4fb;
+			--card: #ffffff;
+			--primary: #702ae1;
+			--primary-soft: rgba(112, 42, 225, 0.08);
+			--text: #1f2329;
+			--muted: #646a73;
+			--border: rgba(112, 42, 225, 0.1);
+			--green: #0f9d58;
+			--green-soft: rgba(15, 157, 88, 0.1);
+			--amber: #d97706;
+			--amber-soft: rgba(217, 119, 6, 0.1);
+			--red: #dc2626;
+			--red-soft: rgba(220, 38, 38, 0.1);
+		}
+		* { box-sizing: border-box; margin: 0; padding: 0; }
+		body {
+			font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", Roboto, sans-serif;
+			background: radial-gradient(ellipse 80% 40% at 50% 0%, rgba(112, 42, 225, 0.08), transparent 70%), var(--bg);
+			color: var(--text);
+			min-height: 100vh;
+			padding: 24px 16px 64px;
+		}
+		.wrap { max-width: 1200px; margin: 0 auto; }
+		.topbar {
+			display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+			gap: 12px; margin-bottom: 20px;
+		}
+		.topbar h1 { font-size: 22px; font-weight: 800; display: flex; align-items: center; gap: 10px; }
+		.topbar .sub { font-size: 13px; color: var(--muted); margin-top: 4px; }
+		.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+		.btn {
+			border: 1px solid var(--border); background: var(--card); color: var(--text);
+			padding: 8px 14px; border-radius: 10px; font-size: 13px; font-weight: 600;
+			cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+			transition: all 0.15s;
+		}
+		.btn:hover { border-color: var(--primary); color: var(--primary); }
+		.btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+		.btn-primary:hover { opacity: 0.92; color: #fff; }
+		.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+		.kpi-grid {
+			display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+			gap: 14px; margin-bottom: 20px;
+		}
+		.kpi {
+			background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+			padding: 18px 20px; box-shadow: 0 4px 16px rgba(112, 42, 225, 0.04);
+		}
+		.kpi-label { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+		.kpi-val { font-size: 28px; font-weight: 800; line-height: 1.1; }
+		.kpi-sub { font-size: 12px; color: var(--muted); margin-top: 8px; }
+		.progress-track { height: 6px; background: #ede9f7; border-radius: 999px; overflow: hidden; margin-top: 10px; }
+		.progress-fill { height: 100%; background: linear-gradient(90deg, #702ae1, #9b5cff); border-radius: 999px; }
+
+		.two-col {
+			display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; margin-bottom: 20px;
+		}
+		.card {
+			background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+			padding: 18px 20px; box-shadow: 0 4px 16px rgba(112, 42, 225, 0.04);
+		}
+		.card-head {
+			display: flex; align-items: center; justify-content: space-between;
+			gap: 10px; margin-bottom: 14px; flex-wrap: wrap;
+		}
+		.card-title { font-size: 15px; font-weight: 700; }
+		.card-tip { font-size: 12px; color: var(--muted); }
+
+		.bar-list { display: flex; flex-direction: column; gap: 10px; }
+		.bar-item { display: flex; flex-direction: column; gap: 5px; }
+		.bar-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
+		.bar-host {
+			font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+			font-size: 12px; font-weight: 600; color: var(--text);
+			overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+		}
+		.bar-num { font-size: 12px; color: var(--muted); white-space: nowrap; flex-shrink: 0; }
+		.bar-bg { height: 8px; background: #f2eef9; border-radius: 999px; overflow: hidden; }
+		.bar-fill { height: 100%; background: linear-gradient(90deg, #702ae1, #a78bfa); border-radius: 999px; min-width: 4px; }
+		.bar-fill.warn { background: linear-gradient(90deg, #dc2626, #f87171); }
+
+		.pattern-list { display: flex; flex-direction: column; gap: 10px; }
+		.pattern-item {
+			padding: 10px 12px; border-radius: 12px; background: #faf8ff;
+			border: 1px solid rgba(112, 42, 225, 0.08);
+		}
+		.pattern-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+		.pattern-name { font-family: ui-monospace, Menlo, monospace; font-size: 12px; font-weight: 700; color: var(--primary); }
+		.pattern-meta { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--muted); }
+
+		.toolbar {
+			display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+			gap: 10px; margin-bottom: 14px;
+		}
+		.tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+		.tab {
+			padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600;
+			background: #f3effa; color: var(--muted); cursor: pointer; border: none;
+		}
+		.tab.active { background: var(--primary); color: #fff; }
+		.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+		.input, .select {
+			padding: 7px 12px; border-radius: 10px; border: 1px solid var(--border);
+			font-size: 13px; background: #fff; color: var(--text); outline: none;
+		}
+		.input:focus, .select:focus { border-color: var(--primary); }
+
+		.table-wrap { overflow-x: auto; }
+		table { width: 100%; border-collapse: collapse; font-size: 13px; }
+		th, td { text-align: left; padding: 10px 10px; border-bottom: 1px solid #f0edf6; white-space: nowrap; }
+		th { font-size: 12px; color: var(--muted); font-weight: 600; background: #faf9fd; }
+		tr:hover td { background: #fcfaff; }
+		.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+		.host-link { cursor: pointer; color: var(--text); font-weight: 600; }
+		.host-link:hover { color: var(--primary); text-decoration: underline; }
+		.badge {
+			display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
+		}
+		.badge-active { background: var(--green-soft); color: var(--green); }
+		.badge-unused { background: #f1f3f5; color: #64748b; }
+		.badge-unlisted { background: var(--red-soft); color: var(--red); }
+		.badge-platform { background: var(--primary-soft); color: var(--primary); }
+		.mini-bar { width: 72px; height: 6px; background: #eeeaf8; border-radius: 999px; display: inline-block; vertical-align: middle; margin-right: 6px; overflow: hidden; }
+		.mini-fill { height: 100%; background: var(--primary); border-radius: 999px; }
+
+		.empty { text-align: center; color: var(--muted); padding: 36px 12px; font-size: 13px; }
+		.toast {
+			position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+			background: rgba(24, 24, 36, 0.9); color: #fff; padding: 10px 18px;
+			border-radius: 999px; font-size: 13px; z-index: 999;
+		}
+		@media (max-width: 900px) {
+			.kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+			.two-col { grid-template-columns: 1fr; }
+		}
+	</style>
+</head>
+<body>
+	<div id="app" class="wrap">
+		<div class="topbar">
+			<div>
+				<h1>CDN 域名碰撞与规律统计</h1>
+				<div class="sub">
+					实时追踪解析命中频率、命名规律与 0 命中冗余域名 · 更新于 {{ report.summary.generated_at || '-' }}
+				</div>
+			</div>
+			<div class="actions">
+				<button class="btn" @click="refreshFromOss" :disabled="loading">从 OSS 刷新白名单</button>
+				<button class="btn btn-primary" @click="loadStats" :disabled="loading">
+					{{ loading ? '加载中...' : '刷新统计' }}
+				</button>
+				<a class="btn" href="/">返回首页</a>
+			</div>
+		</div>
+
+		<!-- KPI 概览 -->
+		<div class="kpi-grid">
+			<div class="kpi">
+				<div class="kpi-label">白名单域名配额（微信上限 200）</div>
+				<div class="kpi-val">{{ report.summary.whitelist_total }} <span style="font-size:14px;color:var(--muted);font-weight:500;">/ {{ report.summary.whitelist_limit }}</span></div>
+				<div class="progress-track">
+					<div class="progress-fill" :style="{ width: Math.min(100, (report.summary.whitelist_total / 200) * 100) + '%' }"></div>
+				</div>
+			</div>
+			<div class="kpi">
+				<div class="kpi-label">已命中活跃白名单</div>
+				<div class="kpi-val" style="color:var(--green);">{{ report.summary.active_whitelist_count }}</div>
+				<div class="kpi-sub">累计解析命中 {{ report.summary.total_hits }} 次 · 降级 {{ report.summary.total_fallbacks }} 次</div>
+			</div>
+			<div class="kpi">
+				<div class="kpi-label">0 次未使用白名单（可评估清理）</div>
+				<div class="kpi-val" style="color:var(--amber);">{{ report.summary.unused_whitelist_count }}</div>
+				<div class="kpi-sub">占白名单 {{ report.summary.whitelist_total ? Math.round((report.summary.unused_whitelist_count / report.summary.whitelist_total) * 100) : 0 }}%</div>
+			</div>
+			<div class="kpi">
+				<div class="kpi-label">未收录新域名（待加白名单）</div>
+				<div class="kpi-val" style="color:var(--red);">{{ report.summary.unlisted_count }}</div>
+				<div class="kpi-sub">命中或降级过但尚未加入 config/direct-domains.json</div>
+			</div>
+		</div>
+
+		<!-- 可视化双栏：TOP 碰撞榜 + 命名规律聚合 -->
+		<div class="two-col">
+			<div class="card">
+				<div class="card-head">
+					<div class="card-title">高频碰撞域名 TOP 15</div>
+					<div class="card-tip">按「解析命中 + 代理降级」总活跃度排序</div>
+				</div>
+				<div v-if="topDomains.length === 0" class="empty">暂无命中数据，触发几次解析后即可看到碰撞热度</div>
+				<div v-else class="bar-list">
+					<div class="bar-item" v-for="item in topDomains" :key="item.host">
+						<div class="bar-row">
+							<span class="bar-host host-link" @click="copyText('https://' + item.host)" title="点击复制">
+								{{ item.host }}
+							</span>
+							<span class="bar-num">
+								命中 {{ item.hit_count }}<template v-if="item.fallback_count > 0"> · 降级 {{ item.fallback_count }}</template>
+								<template v-if="item.hit_ratio > 0">（{{ item.hit_ratio }}%）</template>
+							</span>
+						</div>
+						<div class="bar-bg">
+							<div
+								class="bar-fill"
+								:class="{ warn: item.status === 'unlisted' }"
+								:style="{ width: Math.max(4, Math.round((item.total_activity / maxActivity) * 100)) + '%' }"
+							></div>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<div class="card">
+				<div class="card-head">
+					<div class="card-title">CDN 域名命名规律聚合</div>
+					<div class="card-tip">一眼看清各平台 CDN 分布与空置率</div>
+				</div>
+				<div class="pattern-list">
+					<div class="pattern-item" v-for="p in report.patterns" :key="p.pattern">
+						<div class="pattern-top">
+							<span class="pattern-name">{{ p.pattern }}</span>
+							<span class="bar-num">命中 {{ p.hit_count }} · 降级 {{ p.fallback_count }}</span>
+						</div>
+						<div class="pattern-meta">
+							<span>域名总数：<b>{{ p.domain_count }}</b></span>
+							<span style="color:var(--green);">活跃：{{ p.active_domain_count }}</span>
+							<span style="color:var(--amber);">0命中：{{ p.unused_domain_count }}</span>
+							<span v-if="p.unlisted_domain_count > 0" style="color:var(--red);">未收录：{{ p.unlisted_domain_count }}</span>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<!-- 全量域名明细表 -->
+		<div class="card">
+			<div class="card-head">
+				<div class="card-title">全量域名明细（{{ filteredDomains.length }} 条）</div>
+				<div class="actions">
+					<button class="btn" @click="copyByStatus('unlisted')">复制未收录域名 ({{ report.summary.unlisted_count }})</button>
+					<button class="btn" @click="copyByStatus('unused')">复制 0 次未使用域名 ({{ report.summary.unused_whitelist_count }})</button>
+				</div>
+			</div>
+
+			<div class="toolbar">
+				<div class="tabs">
+					<button class="tab" :class="{ active: statusFilter === 'all' }" @click="statusFilter = 'all'">
+						全部 ({{ report.domains.length }})
+					</button>
+					<button class="tab" :class="{ active: statusFilter === 'active' }" @click="statusFilter = 'active'">
+						已命中 ({{ countByStatus('active') }})
+					</button>
+					<button class="tab" :class="{ active: statusFilter === 'unused' }" @click="statusFilter = 'unused'">
+						0 次未使用 ({{ countByStatus('unused') }})
+					</button>
+					<button class="tab" :class="{ active: statusFilter === 'unlisted' }" @click="statusFilter = 'unlisted'">
+						未收录待加 ({{ countByStatus('unlisted') }})
+					</button>
+				</div>
+				<div class="filters">
+					<select class="select" v-model="platformFilter">
+						<option value="all">全部平台</option>
+						<option v-for="p in report.platforms" :key="p.platform" :value="p.platform">
+							{{ p.platform_name }}（{{ p.whitelist_count + p.unlisted_count }}）
+						</option>
+					</select>
+					<input class="input" v-model.trim="keyword" placeholder="搜索域名或规律..." />
+				</div>
+			</div>
+
+			<div class="table-wrap">
+				<table>
+					<thead>
+						<tr>
+							<th>域名（点击复制）</th>
+							<th>平台</th>
+							<th>类型</th>
+							<th>命名规律</th>
+							<th>状态</th>
+							<th>解析命中</th>
+							<th>降级代理</th>
+							<th>最近命中时间</th>
+						</tr>
+					</thead>
+					<tbody>
+						<tr v-if="filteredDomains.length === 0">
+							<td colspan="8" class="empty">没有匹配的域名记录</td>
+						</tr>
+						<tr v-for="item in filteredDomains" :key="item.host">
+							<td class="mono">
+								<span class="host-link" @click="copyText('https://' + item.host)">{{ item.host }}</span>
+							</td>
+							<td><span class="badge badge-platform">{{ item.platform_name }}</span></td>
+							<td>{{ item.media_type === 'video' ? '视频' : item.media_type === 'image' ? '图文' : '未知' }}</td>
+							<td class="mono" style="color:var(--muted);">{{ item.pattern }}</td>
+							<td>
+								<span v-if="item.status === 'active'" class="badge badge-active">已命中</span>
+								<span v-else-if="item.status === 'unlisted'" class="badge badge-unlisted">未收录</span>
+								<span v-else class="badge badge-unused">0 次未使用</span>
+							</td>
+							<td>
+								<span class="mini-bar" v-if="item.hit_count > 0">
+									<span class="mini-fill" :style="{ width: Math.max(8, Math.round((item.hit_count / maxHits) * 100)) + '%' }"></span>
+								</span>
+								<b>{{ item.hit_count }}</b>
+							</td>
+							<td :style="{ color: item.fallback_count > 0 ? 'var(--red)' : 'var(--muted)', fontWeight: item.fallback_count > 0 ? 700 : 400 }">
+								{{ item.fallback_count }}
+							</td>
+							<td class="mono" style="color:var(--muted);">{{ item.last_seen_at || '-' }}</td>
+						</tr>
+					</tbody>
+				</table>
+			</div>
+		</div>
+
+		<div class="toast" v-if="toastMsg">{{ toastMsg }}</div>
+	</div>
+
+	<script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.prod.js"></script>
+	<script>
+		const { createApp, ref, computed, onMounted } = Vue;
+		createApp({
+			setup() {
+				const loading = ref(false);
+				const toastMsg = ref('');
+				const statusFilter = ref('all');
+				const platformFilter = ref('all');
+				const keyword = ref('');
+				const report = ref({
+					summary: {
+						whitelist_total: 0,
+						whitelist_limit: 200,
+						active_whitelist_count: 0,
+						unused_whitelist_count: 0,
+						unlisted_count: 0,
+						total_hits: 0,
+						total_fallbacks: 0,
+						generated_at: ''
+					},
+					platforms: [],
+					patterns: [],
+					domains: []
+				});
+
+				const showToast = (msg) => {
+					toastMsg.value = msg;
+					setTimeout(() => { toastMsg.value = ''; }, 2200);
+				};
+
+				const loadStats = async () => {
+					loading.value = true;
+					try {
+						const res = await fetch('/api/domain-stats?t=' + Date.now());
+						const json = await res.json();
+						if (json.success && json.data) {
+							report.value = json.data;
+						} else {
+							showToast(json.error || '加载失败');
+						}
+					} catch (e) {
+						showToast('网络请求失败');
+					} finally {
+						loading.value = false;
+					}
+				};
+
+				const refreshFromOss = async () => {
+					loading.value = true;
+					try {
+						const res = await fetch('/api/direct-domains?refresh=1&t=' + Date.now());
+						const json = await res.json();
+						if (json.success) {
+							showToast(`已从 OSS 刷新白名单（共 ${json.data.length} 个）`);
+							await loadStats();
+						}
+					} catch (e) {
+						showToast('刷新 OSS 失败');
+					} finally {
+						loading.value = false;
+					}
+				};
+
+				const topDomains = computed(() =>
+					report.value.domains.filter((d) => d.total_activity > 0).slice(0, 15)
+				);
+
+				const maxActivity = computed(() =>
+					Math.max(1, ...topDomains.value.map((d) => d.total_activity))
+				);
+
+				const maxHits = computed(() =>
+					Math.max(1, ...report.value.domains.map((d) => d.hit_count))
+				);
+
+				const countByStatus = (st) =>
+					report.value.domains.filter((d) => d.status === st).length;
+
+				const filteredDomains = computed(() => {
+					const kw = keyword.value.toLowerCase();
+					return report.value.domains.filter((d) => {
+						if (statusFilter.value !== 'all' && d.status !== statusFilter.value) return false;
+						if (platformFilter.value !== 'all' && d.platform !== platformFilter.value) return false;
+						if (kw && !d.host.toLowerCase().includes(kw) && !d.pattern.toLowerCase().includes(kw)) return false;
+						return true;
+					});
+				});
+
+				const copyText = async (text) => {
+					if (!text) return;
+					try {
+						await navigator.clipboard.writeText(text);
+						showToast('已复制到剪贴板');
+					} catch {
+						const ta = document.createElement('textarea');
+						ta.value = text;
+						document.body.appendChild(ta);
+						ta.select();
+						document.execCommand('copy');
+						document.body.removeChild(ta);
+						showToast('已复制到剪贴板');
+					}
+				};
+
+				const copyByStatus = (st) => {
+					const list = report.value.domains.filter((d) => d.status === st);
+					if (list.length === 0) {
+						showToast('当前没有可复制的域名');
+						return;
+					}
+					const text = st === 'unlisted'
+						? list.map((d) => 'https://' + d.host).join('\n')
+						: list.map((d) => d.host).join('\n');
+					copyText(text);
+				};
+
+				onMounted(loadStats);
+
+				return {
+					loading, toastMsg, statusFilter, platformFilter, keyword, report,
+					topDomains, maxActivity, maxHits, filteredDomains,
+					loadStats, refreshFromOss, countByStatus, copyText, copyByStatus
+				};
+			}
+		}).mount('#app');
+	</script>
+</body>
+</html>
