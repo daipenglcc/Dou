@@ -34,8 +34,16 @@ mkdir -p /www/wwwroot/Dou/data
 先在 **京东云安全组** + **宝塔「安全」防火墙** 放行入站 TCP 端口 **`7777`**，再在 `/www/wwwroot/Dou` 目录打开终端执行：
 
 ```bash
+# 1. 进入项目目录
+cd /www/wwwroot/Dou
+
+# 2. 构建镜像
 docker build -t dou-api .
+
+# 3. 清理旧容器（如有）
 docker rm -f dou-api 2>/dev/null || true
+
+# 4. 启动容器（后台常驻 + 重启自启 + 256MB 内存上限 + 持久化挂载 SQLite 目录）
 docker run -d \
   --name dou-api \
   --restart unless-stopped \
@@ -43,6 +51,8 @@ docker run -d \
   -p 7777:7777 \
   -v /www/wwwroot/Dou/data:/app/data \
   dou-api
+
+# 5. 查看启动日志（按 Ctrl+C 退出日志视图，容器继续在后台运行）
 docker logs -f dou-api
 ```
 
@@ -92,9 +102,19 @@ curl "http://127.0.0.1:7777/api/health-check"
 日常修改解析器、前端或配置时，**无需改动 EdgeOne Pages 和 Cloudflare Worker**，只需更新服务器代码（宝塔覆盖 `src/` 等文件或 `git pull`）并重建容器：
 
 ```bash
+# 1. 进入项目目录
 cd /www/wwwroot/Dou
+
+# 2. 记录当前旧镜像 ID（用于更新完成后精准清理，不影响其他项目镜像）
+OLD_IMG=$(docker images -q dou-api:latest)
+
+# 3. 构建新镜像
 docker build -t dou-api .
+
+# 4. 删除旧容器
 docker rm -f dou-api 2>/dev/null || true
+
+# 5. 启动新容器
 docker run -d \
   --name dou-api \
   --restart unless-stopped \
@@ -102,6 +122,11 @@ docker run -d \
   -p 7777:7777 \
   -v /www/wwwroot/Dou/data:/app/data \
   dou-api
+
+# 6. 精准删除本项目刚刚替换下来的旧镜像
+[ -n "$OLD_IMG" ] && [ "$OLD_IMG" != "$(docker images -q dou-api:latest)" ] && docker rmi "$OLD_IMG" || true
+
+# 7. 查看启动日志（按 Ctrl+C 退出）
 docker logs -f dou-api
 ```
 
