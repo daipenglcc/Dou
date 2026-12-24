@@ -10,7 +10,6 @@
  */
 
 const axios = require('axios')
-const localDirectDomains = require('../../config/direct-domains.json')
 
 // 允许代理的官方媒体 CDN 主域名后缀（与 cf-worker/worker.js 保持一致，防接口滥用）
 const ALLOWED_HOST_SUFFIXES = [
@@ -50,28 +49,34 @@ const ALLOWED_HOST_SUFFIXES = [
 // 已知因强防盗链（Referer 校验）必然需要走代理的域名特征（如 B 站）
 const ALWAYS_PROXY_HOST_PATTERN = /bilivideo\.|hdslb\.com|akamaized\.net|bilibili\.com/i
 
-// 默认阿里云 OSS 远程直连域名配置地址（支持环境变量 DIRECT_DOMAINS_OSS_URL 覆盖，设为 off 可禁用远程拉取）
+// 阿里云 OSS 远程直连域名配置地址（支持环境变量 DIRECT_DOMAINS_OSS_URL 覆盖，设为 off 可禁用远程拉取）
 const DEFAULT_DIRECT_DOMAINS_OSS_URL =
 	'https://daipeng2020.oss-cn-beijing.aliyuncs.com/douyin/config/direct-domains.json'
 const OSS_REFRESH_INTERVAL_MS = 5 * 60 * 1000
 
-const BASE_DIRECT_DOMAINS = Array.isArray(localDirectDomains)
-	? localDirectDomains.map((d) => String(d).trim().toLowerCase()).filter(Boolean)
-	: []
+function loadLocalFallbackDomains() {
+	try {
+		const list = require('../../config/direct-domains.json')
+		return Array.isArray(list)
+			? list.map((d) => String(d).trim().toLowerCase()).filter(Boolean)
+			: []
+	} catch {
+		return []
+	}
+}
 
-// 运行时生效的直连子域名清单（原地更新数组，确保已解构引用的模块也能实时读取最新值）
-const DIRECT_DOMAINS = [...BASE_DIRECT_DOMAINS]
+// 运行时生效的直连子域名清单（启动时如有本地 JSON 则先作兜底，随后以 OSS 最新全量列表覆盖）
+const DIRECT_DOMAINS = loadLocalFallbackDomains()
 let directDomainSet = new Set(DIRECT_DOMAINS)
 let lastOssRefreshAt = 0
 let ossRefreshInFlight = null
 
 function applyDirectDomains(domains) {
-	const merged = Array.from(
-		new Set([...BASE_DIRECT_DOMAINS, ...domains.map((d) => extractHostname(d)).filter(Boolean)])
-	)
-	DIRECT_DOMAINS.splice(0, DIRECT_DOMAINS.length, ...merged)
-	directDomainSet = new Set(merged)
-	return merged
+	const cleaned = Array.from(new Set(domains.map((d) => extractHostname(d)).filter(Boolean)))
+	if (cleaned.length === 0) return DIRECT_DOMAINS
+	DIRECT_DOMAINS.splice(0, DIRECT_DOMAINS.length, ...cleaned)
+	directDomainSet = new Set(cleaned)
+	return cleaned
 }
 
 function getDirectDomainsOssUrl() {
