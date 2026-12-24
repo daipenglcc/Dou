@@ -56,6 +56,7 @@ const DIRECT_DOMAINS = [
 	'v5-dy-ov-experiment.zjcdn.com',
 	'v5-se-gddgtc-default.365yg.com',
 	'v5-se-jltc-default.365yg.com',
+	'v95-aw-default.365yg.com',
 	'v1-default.365yg.com',
 	'v2-default.365yg.com',
 	'v3-default.365yg.com',
@@ -279,9 +280,9 @@ function attachDirectFlags(videoInfo, isDirectMode = true) {
 		: 0
 	videoInfo.project.download_limit_msg =
 		videoInfo.project.type === 'video' &&
-		maxDownloadSizeBytes > 0 &&
-		typeof firstSize === 'number' &&
-		firstSize > maxDownloadSizeBytes
+			maxDownloadSizeBytes > 0 &&
+			typeof firstSize === 'number' &&
+			firstSize > maxDownloadSizeBytes
 			? maxDownloadLimitMsg
 			: ''
 
