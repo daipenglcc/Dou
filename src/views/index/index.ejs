@@ -17,6 +17,8 @@
 	<meta name="theme-color" content="#702ae1" />
 	<meta name="referrer" content="no-referrer" />
 	<link rel="canonical" href="<%= siteOrigin %>/" />
+	<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+	<link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
 
 	<!-- Open Graph / 社交媒体与搜索引擎预览 -->
 	<meta property="og:locale" content="zh_CN" />
@@ -24,14 +26,14 @@
 	<meta property="og:title" content="天天下载 - 免费多平台视频/图文无水印解析下载工具" />
 	<meta property="og:description" content="支持抖音、快手、小红书、B站、今日头条等多平台的视频与图文无水印在线提取，原画品质下载，永久免费使用。" />
 	<meta property="og:type" content="website" />
-	<meta property="og:image" content="<%= siteOrigin %>/favicon.ico" />
+	<meta property="og:image" content="https://daipeng2020.oss-cn-beijing.aliyuncs.com/douyin/share2.png" />
 	<meta property="og:site_name" content="天天下载" />
 
 	<!-- Twitter Card -->
-	<meta name="twitter:card" content="summary" />
+	<meta name="twitter:card" content="summary_large_image" />
 	<meta name="twitter:title" content="天天下载 - 免费无水印视频解析下载工具" />
 	<meta name="twitter:description" content="免费支持抖音、快手、小红书、B站、今日头条视频与图集无水印提取下载。" />
-	<meta name="twitter:image" content="<%= siteOrigin %>/favicon.ico" />
+	<meta name="twitter:image" content="https://daipeng2020.oss-cn-beijing.aliyuncs.com/douyin/share2.png" />
 
 	<!-- 结构化数据 JSON-LD (WebApplication + FAQPage + HowTo 搜索引擎爬虫强化) -->
 	<script type="application/ld+json">
@@ -1433,6 +1435,41 @@
 			box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
 		}
 
+		/* 静态 SEO 说明与常见问题区（脱离 Vue，爬虫零 JS 直读） */
+		.seo-footer {
+			max-width: 720px;
+			margin: 0 auto 36px;
+			padding: 20px 24px;
+			color: #646a73;
+			font-size: 13px;
+			line-height: 1.7;
+		}
+
+		.seo-footer h2 {
+			font-size: 15px;
+			font-weight: 700;
+			color: #2c2f31;
+			margin-bottom: 8px;
+		}
+
+		.seo-faq-list {
+			margin-top: 14px;
+			display: grid;
+			gap: 10px;
+		}
+
+		.seo-faq-item h3 {
+			font-size: 13px;
+			font-weight: 600;
+			color: #3f434a;
+			margin-bottom: 2px;
+		}
+
+		.seo-faq-item p {
+			margin: 0;
+			color: #646a73;
+		}
+
 		/* SVG Icon 助手类 */
 		.icon-svg {
 			display: inline-block;
@@ -1450,7 +1487,7 @@
 	<div id="app" v-cloak>
 		<div class="container">
 			<!-- 顶部 Header -->
-			<div class="header">
+			<header class="header">
 				<div class="header-inner">
 					<button v-if="currentPage !== 'index'" class="btn-back-nav" @click="goToPage('index')">
 						<svg class="icon-svg" width="18" height="18" viewBox="0 0 24 24">
@@ -1460,16 +1497,16 @@
 					</button>
 
 					<div class="header-title-box">
-						<div class="header-title">天天下载</div>
+						<h1 class="header-title">天天下载</h1>
 						<div class="header-subtitle">无水印下载 · 永久免费使用</div>
 					</div>
 				</div>
-			</div>
+			</header>
 
 			<div class="header-placeholder"></div>
 
 			<!-- 主页面区域 -->
-			<div class="main">
+			<main class="main">
 				<!-- ── 1. 首页 (pages/index/index) ── -->
 				<div v-if="currentPage === 'index'">
 					<div class="hero-section">
@@ -1888,7 +1925,7 @@
 						</span>
 					</div>
 				</div>
-			</div>
+			</main>
 
 			<!-- 工具说明弹窗 Modal -->
 			<div v-if="dialogVisible" class="modal-overlay" @click.self="dialogVisible = false">
@@ -1940,10 +1977,24 @@
 		</div>
 	</div>
 
-	<!-- SEO 静态语义化说明区（脱离 Vue 渲染，确保百度/Google/Bing 等爬虫零 JS 即可抓取完整内容） -->
+	<!-- SEO 静态语义化说明与常见问题区（脱离 Vue 渲染，确保百度/Google/Bing 等爬虫零 JS 即可抓取完整内容且与 JSON-LD FAQPage 一致） -->
 	<footer class="seo-footer">
-		<h1>天天下载 — 免费多平台无水印视频与图集解析工具</h1>
+		<h2>天天下载 — 免费多平台无水印视频与图集解析工具</h2>
 		<p>支持抖音去水印视频与图文下载、小红书无水印视频与高清图集提取、快手原画无水印解析、哔哩哔哩（B站）高清视频提取、今日头条高清视频直链下载。无需登录注册，复制分享口令或链接即可在线极速解析。</p>
+		<section class="seo-faq-list" aria-label="常见问题">
+			<div class="seo-faq-item">
+				<h3>天天下载支持哪些平台的无水印解析？</h3>
+				<p>目前支持抖音（视频与图文）、小红书（视频与图集）、快手（视频与图集）、哔哩哔哩 B站（视频）以及今日头条（视频）的无水印解析与下载。</p>
+			</div>
+			<div class="seo-faq-item">
+				<h3>天天下载是否收费或需要注册登录？</h3>
+				<p>完全免费，无需注册或登录账号，复制分享链接即可直接在线解析下载。</p>
+			</div>
+			<div class="seo-faq-item">
+				<h3>支持电脑端和手机浏览器使用吗？</h3>
+				<p>支持，兼容电脑浏览器、iOS Safari、Android 浏览器及微信内置浏览器的在线预览与下载。</p>
+			</div>
+		</section>
 		<noscript>
 			<p>提示：请开启浏览器 JavaScript 以使用在线解析与一键下载功能。</p>
 		</noscript>

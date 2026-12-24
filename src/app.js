@@ -23,34 +23,40 @@ app.use(views(path.join(__dirname, 'views'), { extension: 'ejs' }))
 app.use(serve(path.join(__dirname, '../public')))
 app.use(bodyParser())
 
+function getCanonicalOrigin(ctx) {
+	const host = String(ctx.host || '').toLowerCase()
+	if (!host || host.includes('localhost') || /^\d+\.\d+\.\d+\.\d+(?::\d+)?$/.test(host)) {
+		return 'https://douyin.vues.cn'
+	}
+	return ctx.origin || 'https://douyin.vues.cn'
+}
+
 router.get('/', async (ctx) => {
-	const siteOrigin =
-		ctx.origin && !ctx.origin.includes('localhost') ? ctx.origin : 'https://douyin.vues.cn'
 	await ctx.render('index/index', {
 		title: '天天下载 - 免费抖音小红书快手B站今日头条无水印视频解析下载工具',
-		siteOrigin
+		siteOrigin: getCanonicalOrigin(ctx)
 	})
 })
 
 router.get('/domain-stats', async (ctx) => {
+	ctx.set('X-Robots-Tag', 'noindex, nofollow, noarchive')
 	await ctx.render('stats/domains', {
 		title: '域名碰撞与规律统计 - 天天下载'
 	})
 })
 
 router.get('/robots.txt', (ctx) => {
-	const siteOrigin =
-		ctx.origin && !ctx.origin.includes('localhost') ? ctx.origin : 'https://douyin.vues.cn'
+	const siteOrigin = getCanonicalOrigin(ctx)
 	ctx.type = 'text/plain; charset=utf-8'
 	ctx.body = `User-agent: *
 Allow: /
 Disallow: /api/
+Disallow: /domain-stats
 Sitemap: ${siteOrigin}/sitemap.xml`
 })
 
 router.get('/sitemap.xml', (ctx) => {
-	const siteOrigin =
-		ctx.origin && !ctx.origin.includes('localhost') ? ctx.origin : 'https://douyin.vues.cn'
+	const siteOrigin = getCanonicalOrigin(ctx)
 	const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)
 	ctx.type = 'application/xml; charset=utf-8'
 	ctx.body = `<?xml version="1.0" encoding="UTF-8"?>
