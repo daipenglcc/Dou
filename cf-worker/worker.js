@@ -49,7 +49,11 @@ const ALLOWED_HOST_SUFFIXES = [
 
 const BILIBILI_HOST_PATTERN = /bilivideo\.|hdslb\.com|akamaized\.net|bilibili\.com/i
 const DEFAULT_MAX_DOWNLOAD_SIZE_MB = 100
-const REPORTED_FALLBACK_KEYS = new Set()
+// 短 TTL 节流表（按 host + 原因分类，仅抑制突发洪峰，跨天冷却由主站 DB 统一控制）
+const REPORTED_FALLBACK_COOLDOWN_MS = 5 * 60 * 1000
+const REPORTED_FALLBACK_INFLIGHT_MS = 15 * 1000
+const REPORTED_FALLBACK_MAX_ENTRIES = 500
+const REPORTED_FALLBACK_EXPIRES = new Map()
 
 // 受限边缘抓取中继白名单（仅放行支持平台的网页/接口域名，供主站解析器遇风控时切换出口 IP 兜底）
 const DEFAULT_EDGE_FETCH_TOKEN = 'dou-edge-fetch-v1'
@@ -106,6 +110,41 @@ function isAllowedHost(hostname) {
 function isAllowedFetchHost(hostname) {
 	const h = (hostname || '').toLowerCase()
 	return ALLOWED_FETCH_HOST_SUFFIXES.some((s) => h === s || h.endsWith('.' + s))
+}
+
+function classifyFallbackReason(reason, isClientFallback) {
+	if (!isClientFallback) return 'proxy'
+	const text = String(reason || '')
+	if (/redirect url not in domain list/i.test(text)) return 'redirect'
+	if (/url not in domain list/i.test(text)) return 'domain'
+	if (
+		/timeout|timed out|abort|cancel|network|socket|ECONN|ERR_CONNECTION|interrupted/i.test(text)
+	) {
+		return 'timeout'
+	}
+	return 'other'
+}
+
+function shouldReportFallback(reportKey, now) {
+	const expiresAt = REPORTED_FALLBACK_EXPIRES.get(reportKey)
+	if (expiresAt && expiresAt > now) return false
+	if (expiresAt) REPORTED_FALLBACK_EXPIRES.delete(reportKey)
+	return true
+}
+
+function setFallbackReportCooldown(reportKey, ttlMs) {
+	const now = Date.now()
+	if (REPORTED_FALLBACK_EXPIRES.size >= REPORTED_FALLBACK_MAX_ENTRIES) {
+		for (const [k, exp] of REPORTED_FALLBACK_EXPIRES.entries()) {
+			if (exp <= now) REPORTED_FALLBACK_EXPIRES.delete(k)
+		}
+		while (REPORTED_FALLBACK_EXPIRES.size >= REPORTED_FALLBACK_MAX_ENTRIES) {
+			const oldestKey = REPORTED_FALLBACK_EXPIRES.keys().next().value
+			if (!oldestKey) break
+			REPORTED_FALLBACK_EXPIRES.delete(oldestKey)
+		}
+	}
+	REPORTED_FALLBACK_EXPIRES.set(reportKey, now + ttlMs)
 }
 
 function getMaxDownloadLimit(env) {
@@ -272,17 +311,21 @@ export default {
 				)
 			}
 
-			// 非 B 站域名走代理时异步通知主站，由主站统一核对 DIRECT_DOMAINS 并按 24h 冷却发邮件
+			// 非 B 站域名走代理时异步通知主站，由主站统一核对 DIRECT_DOMAINS 并按自然日冷却发邮件
 			const isClientFallback = reqUrl.searchParams.get('fallback') === '1'
 			const fbPlatform = reqUrl.searchParams.get('platform') || 'unknown'
-			const reportKey = `${proxyHost}:${isClientFallback ? 'fb' : 'proxy'}`
+			const fbReason = reqUrl.searchParams.get('reason') || ''
+			const reasonCategory = classifyFallbackReason(fbReason, isClientFallback)
+			const reportKey = `${proxyHost}:${isClientFallback ? 'fb' : 'proxy'}:${reasonCategory}`
+			const now = Date.now()
 			if (
 				!BILIBILI_HOST_PATTERN.test(proxyHost) &&
 				String(fbPlatform).toLowerCase() !== 'bilibili' &&
-				!REPORTED_FALLBACK_KEYS.has(reportKey) &&
+				shouldReportFallback(reportKey, now) &&
 				ctx?.waitUntil
 			) {
-				REPORTED_FALLBACK_KEYS.add(reportKey)
+				// 先设短 in-flight 节流防止并发重复上报；上报成功延长至 5 分钟冷却，失败立即释放允许下次补报
+				setFallbackReportCooldown(reportKey, REPORTED_FALLBACK_INFLIGHT_MS)
 				ctx.waitUntil(
 					fetch(`${ORIGIN}/api/report-proxy-fallback`, {
 						method: 'POST',
@@ -298,12 +341,22 @@ export default {
 								? reqUrl.searchParams.get('source') || 'client-fallback'
 								: 'worker-proxy',
 							reason:
-								reqUrl.searchParams.get('reason') ||
+								fbReason ||
 								(isClientFallback
 									? `客户端直连失败自动降级 Worker ${pathname}`
 									: `请求进入 Worker ${pathname}，由主站核查是否缺失白名单`)
 						})
-					}).catch(() => {})
+					})
+						.then((resp) => {
+							if (resp.ok) {
+								setFallbackReportCooldown(reportKey, REPORTED_FALLBACK_COOLDOWN_MS)
+							} else {
+								REPORTED_FALLBACK_EXPIRES.delete(reportKey)
+							}
+						})
+						.catch(() => {
+							REPORTED_FALLBACK_EXPIRES.delete(reportKey)
+						})
 				)
 			}
 

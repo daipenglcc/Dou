@@ -37,6 +37,8 @@ const PLATFORM_NAMES = {
 
 // 无数据库时的进程内按自然日（北京时间）去重表：host -> 'YYYY-MM-DD'
 const memoryNotifiedHosts = new Map()
+// 正在发送邮件的域名互斥集，避免同秒并发降级重复发信
+const notifyingHosts = new Set()
 
 // 各平台自检测试用例（直接复用 EXAMPLE_LINKS，一处维护）
 const TEST_CASES = EXAMPLE_LINKS.map((item) => {
@@ -718,15 +720,6 @@ async function reportProxyFallbackDomain({
 	}
 
 	const inWhitelist = isDirectDomain(resolvedHost)
-	// 代理层自动探测仅提醒“尚未收录到 DIRECT_DOMAINS 的新子域名”，避免已知域名重复发邮件
-	if (inWhitelist && (source === 'worker-proxy' || source === 'origin-proxy')) {
-		return { accepted: false, skipped: true, reason: 'already_in_direct_domains' }
-	}
-	// 已在白名单的域名若因 302 随机 PCDN 跳转或网络超时降级，属于非白名单缺失，跳过入库与告警
-	if (inWhitelist && isNonConfigFallbackReason(reason)) {
-		return { accepted: false, skipped: true, reason: 'non_config_fallback_reason' }
-	}
-
 	const nowMs = Date.now()
 	const { dateTime } = getBeijingTime()
 	const rawPlatform = String(platform || '').trim()
@@ -743,6 +736,23 @@ async function reportProxyFallbackDomain({
 	const safeReason = String(reason || '直连受限降级为代理').slice(0, 300)
 	const safeUrl = String(url || '').slice(0, 1000)
 
+	// 代理层自动探测仅提醒“尚未收录到 DIRECT_DOMAINS 的新子域名”，避免已知域名重复发邮件
+	if (inWhitelist && (source === 'worker-proxy' || source === 'origin-proxy')) {
+		return { accepted: false, skipped: true, reason: 'already_in_direct_domains' }
+	}
+	// 已在白名单的域名若因 302 随机 PCDN 跳转或网络超时降级，跳过发邮件与待配置表，但保留日志与降级计数以便排查节点质量
+	if (inWhitelist && isNonConfigFallbackReason(reason)) {
+		console.log(
+			`[proxyFallback] 跳过非配置类降级告警: host=${resolvedHost} source=${safeSource} reason=${safeReason}`
+		)
+		recordFallbackDomainHitAsync({
+			host: resolvedHost,
+			platform: safePlatform,
+			mediaType: safeMediaType
+		})
+		return { accepted: false, skipped: true, reason: 'non_config_fallback_reason' }
+	}
+
 	recordFallbackDomainHitAsync({
 		host: resolvedHost,
 		platform: safePlatform,
@@ -751,8 +761,9 @@ async function reportProxyFallbackDomain({
 
 	const todayDateKey = getBeijingDateKey(nowMs)
 	let shouldNotify = false
+	let dbAvailable = Boolean(getDB())
 
-	if (getDB()) {
+	if (dbAvailable) {
 		try {
 			const nowIso = new Date(nowMs).toISOString()
 			const existing = await dbQuery(
@@ -763,11 +774,12 @@ async function reportProxyFallbackDomain({
 			const lastDateKey = getBeijingDateKey(lastNotifiedAt)
 			shouldNotify = lastDateKey !== todayDateKey
 
+			// 先落库降级记录但不提前写入 last_notified_at，待 SMTP 真正发信成功后再更新冷却时间
 			await dbQuery(
 				`
 				INSERT INTO proxy_fallback_domains
 					(host, platform, media_type, source, reason, sample_url, hit_count, last_notified_at, created_at, updated_at)
-				VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
+				VALUES (?, ?, ?, ?, ?, ?, 1, NULL, ?, ?)
 				ON CONFLICT (host) DO UPDATE SET
 					platform = EXCLUDED.platform,
 					media_type = EXCLUDED.media_type,
@@ -775,7 +787,6 @@ async function reportProxyFallbackDomain({
 					reason = EXCLUDED.reason,
 					sample_url = CASE WHEN EXCLUDED.sample_url <> '' THEN EXCLUDED.sample_url ELSE proxy_fallback_domains.sample_url END,
 					hit_count = proxy_fallback_domains.hit_count + 1,
-					last_notified_at = CASE WHEN ? = 1 THEN ? ELSE proxy_fallback_domains.last_notified_at END,
 					updated_at = ?
 				`,
 				[
@@ -785,24 +796,20 @@ async function reportProxyFallbackDomain({
 					safeSource,
 					safeReason,
 					safeUrl,
-					shouldNotify ? nowIso : null,
 					nowIso,
-					nowIso,
-					shouldNotify ? 1 : 0,
 					nowIso,
 					nowIso
 				]
 			)
 		} catch (dbErr) {
+			dbAvailable = false
 			console.warn('[proxyFallback] 数据库记录失败，降级使用内存去重:', dbErr.message)
 			const prevDateKey = memoryNotifiedHosts.get(resolvedHost) || ''
 			shouldNotify = prevDateKey !== todayDateKey
-			if (shouldNotify) memoryNotifiedHosts.set(resolvedHost, todayDateKey)
 		}
 	} else {
 		const prevDateKey = memoryNotifiedHosts.get(resolvedHost) || ''
 		shouldNotify = prevDateKey !== todayDateKey
-		if (shouldNotify) memoryNotifiedHosts.set(resolvedHost, todayDateKey)
 	}
 
 	if (!shouldNotify) {
@@ -811,6 +818,15 @@ async function reportProxyFallbackDomain({
 			notified: false,
 			host: resolvedHost,
 			reason: 'daily_limit_reached'
+		}
+	}
+
+	if (notifyingHosts.has(resolvedHost)) {
+		return {
+			accepted: true,
+			notified: false,
+			host: resolvedHost,
+			reason: 'notify_in_flight'
 		}
 	}
 
@@ -853,6 +869,7 @@ async function reportProxyFallbackDomain({
 		</div>
 	`
 
+	notifyingHosts.add(resolvedHost)
 	try {
 		await transporter.sendMail({
 			from: MAIL_FROM,
@@ -861,11 +878,23 @@ async function reportProxyFallbackDomain({
 			text,
 			html
 		})
+		memoryNotifiedHosts.set(resolvedHost, todayDateKey)
+		if (dbAvailable && getDB()) {
+			const notifiedIso = new Date().toISOString()
+			await dbQuery(
+				'UPDATE proxy_fallback_domains SET last_notified_at = ?, updated_at = ? WHERE host = ?',
+				[notifiedIso, notifiedIso, resolvedHost]
+			).catch((updateErr) => {
+				console.warn('[proxyFallback] 更新 last_notified_at 失败:', updateErr.message)
+			})
+		}
 		console.log(`[proxyFallback] 已发送降级域名提醒邮件: ${resolvedHost} -> ${REPORT_EMAIL}`)
 		return { accepted: true, notified: true, host: resolvedHost }
 	} catch (mailErr) {
 		console.error('[proxyFallback] 发送降级域名提醒邮件失败:', mailErr.message)
 		return { accepted: true, notified: false, host: resolvedHost, error: mailErr.message }
+	} finally {
+		notifyingHosts.delete(resolvedHost)
 	}
 }
 

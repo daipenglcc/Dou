@@ -1,6 +1,55 @@
 const axios = require('axios')
 const { resolveRedirectUrl } = require('../resolveRedirect')
 const { isEdgeFetchEnabled, edgeFetchText } = require('../edgeFetch')
+const { extractHostname, isDirectDomain } = require('../directDomains')
+
+// 区域单线运营商节点（如 ctlcdn.cn 的 v95-xxx / v5-se-xxx）跨网回源慢且偶发 302，优先让位给全网 BGP 白名单节点
+const REGIONAL_SINGLE_LINE_HOST_PATTERN = /^(?:v95-|v\d+-se-)/i
+// 中转播放接口（非直接 CDN 资源地址，会触发二次 302 跳转），降级为最后兜底
+const REDIRECT_RELAY_HOST_PATTERN = /(?:^|\.)amemv\.com$/i
+
+/**
+ * 从抖音视频候选地址列表中优选最稳定的直连 CDN 地址：
+ * 1. 白名单内的全网 BGP 节点（如 v5/v11/v26-default.365yg.com、v3-dy-o.zjcdn.com）
+ * 2. 白名单内的其余节点（如 v95-* 区域单线节点）
+ * 3. 非 amemv.com 中转接口的直接 CDN 地址
+ * 4. 其余兜底地址
+ */
+function pickBestDouyinVideoUrl(urlList) {
+	if (!Array.isArray(urlList) || urlList.length === 0) return ''
+	let bestUrl = ''
+	let bestScore = -1
+	for (const raw of urlList) {
+		if (!raw) continue
+		const candidate = String(raw).replace('playwm', 'play')
+		const host = extractHostname(candidate)
+		let score = 0
+		if (host && !REDIRECT_RELAY_HOST_PATTERN.test(host)) {
+			if (isDirectDomain(host)) {
+				score = REGIONAL_SINGLE_LINE_HOST_PATTERN.test(host) ? 2 : 3
+			} else {
+				score = 1
+			}
+		}
+		if (score > bestScore) {
+			bestScore = score
+			bestUrl = candidate
+			if (bestScore === 3) break
+		}
+	}
+	return bestUrl
+}
+
+/**
+ * 从抖音图片/封面候选地址列表中优先选择命中直连白名单的地址
+ */
+function pickBestDouyinImageUrl(urlList) {
+	if (!Array.isArray(urlList) || urlList.length === 0) return ''
+	const normalized = urlList.filter(Boolean).map((u) => String(u).replace('playwm', 'play'))
+	if (normalized.length === 0) return ''
+	const directHit = normalized.find((u) => isDirectDomain(u))
+	return directHit || normalized[0]
+}
 
 // 蜘蛛 User-Agent 池（用于绕过抖音 Web WAF 验证，兼容海外 Vercel 与国内节点）
 const GOOGLEBOT_UA = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
@@ -224,44 +273,30 @@ class DouyinParser {
 		let allImg = []
 
 		if (isImage) {
-			// 图集 / 图文
+			// 图集 / 图文（优先挑选命中直连白名单的 CDN 地址）
 			allImg = (data.images || [])
-				.map((img) => {
-					const url = (img.url_list && img.url_list[0]) || ''
-					return url.replace('playwm', 'play')
-				})
+				.map((img) => pickBestDouyinImageUrl(img.url_list))
 				.filter(Boolean)
 
-			if (
-				data.video &&
-				data.video.cover &&
-				data.video.cover.url_list &&
-				data.video.cover.url_list[0]
-			) {
-				coverImg = [data.video.cover.url_list[0].replace('playwm', 'play')]
+			const bestCover = pickBestDouyinImageUrl(data.video?.cover?.url_list)
+			if (bestCover) {
+				coverImg = [bestCover]
 			} else if (allImg.length > 0) {
 				coverImg = [allImg[0]]
 			}
 			console.log('[DouyinParser] 解析类型为图集, 图片数量:', allImg.length)
 		} else {
-			// 普通视频
-			if (
-				data.video &&
-				data.video.play_addr &&
-				data.video.play_addr.url_list &&
-				data.video.play_addr.url_list[0]
-			) {
-				videoUrl = data.video.play_addr.url_list[0].replace('playwm', 'play')
+			// 普通视频（优先挑选白名单内全网 BGP 节点，减少区域单线节点跨网超时与 302 降级）
+			videoUrl = pickBestDouyinVideoUrl(data.video?.play_addr?.url_list)
+			const bestCover = pickBestDouyinImageUrl(data.video?.cover?.url_list)
+			if (bestCover) {
+				coverImg = [bestCover]
 			}
-			if (
-				data.video &&
-				data.video.cover &&
-				data.video.cover.url_list &&
-				data.video.cover.url_list[0]
-			) {
-				coverImg = [data.video.cover.url_list[0].replace('playwm', 'play')]
-			}
-			console.log('[DouyinParser] 解析类型为视频, videoUrl 状态:', !!videoUrl)
+			console.log(
+				'[DouyinParser] 解析类型为视频, videoUrl 状态:',
+				!!videoUrl,
+				videoUrl ? `host=${extractHostname(videoUrl)}` : ''
+			)
 		}
 
 		let desc = data.desc || `douyin_${videoId}`

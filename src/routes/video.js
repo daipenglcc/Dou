@@ -276,6 +276,11 @@ router.post('/parse', async (ctx) => {
 	if (!noCache && cacheKey) {
 		const cached = getParseCache(cacheKey)
 		if (cached) {
+			// 命中缓存时按当前最新 DIRECT_DOMAINS 实时重算直连标记，避免 OSS 热刷新后短时间内仍下发旧标记
+			if (cached.data) {
+				attachDirectFlags(cached.data, isDirectMode)
+			}
+			cached.config = getDownloadConfig()
 			recordParseAsync({
 				openid,
 				platform: cached.data?.platform,
