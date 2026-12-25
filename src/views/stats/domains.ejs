@@ -12,15 +12,15 @@
 			--card: #ffffff;
 			--primary: #702ae1;
 			--primary-soft: rgba(112, 42, 225, 0.08);
+			--primary-border: rgba(112, 42, 225, 0.28);
 			--text: #1f2329;
 			--muted: #646a73;
+			--light-muted: #94a3b8;
 			--border: rgba(112, 42, 225, 0.1);
 			--green: #0f9d58;
 			--green-soft: rgba(15, 157, 88, 0.1);
 			--amber: #d97706;
 			--amber-soft: rgba(217, 119, 6, 0.1);
-			--red: #dc2626;
-			--red-soft: rgba(220, 38, 38, 0.1);
 		}
 		* { box-sizing: border-box; margin: 0; padding: 0; }
 		body {
@@ -31,11 +31,13 @@
 			padding: 24px 16px 64px;
 		}
 		.wrap { max-width: 1200px; margin: 0 auto; }
+
+		/* 顶部标题栏 */
 		.topbar {
 			display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-			gap: 12px; margin-bottom: 20px;
+			gap: 12px; margin-bottom: 18px;
 		}
-		.topbar h1 { font-size: 22px; font-weight: 800; display: flex; align-items: center; gap: 10px; }
+		.topbar h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.3px; }
 		.topbar .sub { font-size: 13px; color: var(--muted); margin-top: 4px; }
 		.actions { display: flex; flex-wrap: wrap; gap: 8px; }
 		.btn {
@@ -49,88 +51,134 @@
 		.btn-primary:hover { opacity: 0.92; color: #fff; }
 		.btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
+		/* 顶部 4 张核心 KPI 卡 */
 		.kpi-grid {
 			display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
-			gap: 14px; margin-bottom: 16px;
+			gap: 14px; margin-bottom: 18px;
 		}
 		.kpi {
 			background: var(--card); border: 1px solid var(--border); border-radius: 16px;
 			padding: 18px 20px; box-shadow: 0 4px 16px rgba(112, 42, 225, 0.04);
-			transition: border-color 0.15s, transform 0.15s;
+			transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s;
 		}
 		.kpi.clickable { cursor: pointer; }
-		.kpi.clickable:hover { border-color: var(--primary); transform: translateY(-1px); }
-		.kpi-label { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
-		.kpi-val { font-size: 28px; font-weight: 800; line-height: 1.1; }
+		.kpi.clickable:hover {
+			border-color: var(--primary); transform: translateY(-1px);
+			box-shadow: 0 6px 20px rgba(112, 42, 225, 0.08);
+		}
+		.kpi-label { font-size: 13px; color: var(--muted); margin-bottom: 8px; font-weight: 500; }
+		.kpi-val { font-size: 28px; font-weight: 800; line-height: 1.15; display: flex; align-items: baseline; gap: 6px; }
+		.kpi-val .unit { font-size: 14px; color: var(--muted); font-weight: 500; }
 		.kpi-sub { font-size: 12px; color: var(--muted); margin-top: 8px; }
 		.progress-track { height: 6px; background: #ede9f7; border-radius: 999px; overflow: hidden; margin-top: 10px; }
 		.progress-fill { height: 100%; background: linear-gradient(90deg, #702ae1, #9b5cff); border-radius: 999px; }
 
+		/* 全局唯一平台切换栏 */
+		.platform-bar-wrap { margin-bottom: 18px; }
+		.section-hint { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
 		.platform-strip {
-			display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-			gap: 12px; margin-bottom: 16px;
+			display: grid; grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
+			gap: 10px;
 		}
 		.plat-card {
-			background: var(--card); border: 1px solid var(--border); border-radius: 14px;
-			padding: 13px 16px; cursor: pointer; transition: all 0.15s;
+			position: relative;
+			background: var(--card); border: 1.5px solid var(--border); border-radius: 14px;
+			padding: 12px 14px; cursor: pointer; transition: all 0.15s; user-select: none;
 		}
-		.plat-card:hover, .plat-card.active {
-			border-color: var(--primary); background: #fbf9ff;
+		.plat-card:hover { border-color: var(--primary-border); background: #fcfaff; }
+		.plat-card.active {
+			border-color: var(--primary);
+			background: linear-gradient(135deg, rgba(112, 42, 225, 0.08) 0%, rgba(155, 92, 255, 0.04) 100%);
+			box-shadow: 0 4px 14px rgba(112, 42, 225, 0.12);
 		}
-		.plat-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-		.plat-name { font-size: 14px; font-weight: 700; }
-		.plat-cov { font-size: 12px; font-weight: 700; color: var(--green); }
-		.plat-meta { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--muted); }
+		.plat-card.active::after {
+			content: ""; position: absolute; left: 14px; right: 14px; bottom: 0;
+			height: 3px; background: var(--primary); border-radius: 3px 3px 0 0;
+		}
+		.plat-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 6px; }
+		.plat-name { font-size: 14px; font-weight: 700; color: var(--text); }
+		.plat-card.active .plat-name { color: var(--primary); }
+		.plat-quota { font-size: 11px; font-weight: 600; color: var(--muted); background: #f3effa; padding: 2px 7px; border-radius: 999px; }
+		.plat-card.active .plat-quota { color: var(--primary); background: rgba(112, 42, 225, 0.12); }
+		.plat-meta { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--muted); }
+		.plat-meta b { color: var(--text); font-weight: 700; }
 
+		/* 主体双栏 */
 		.two-col {
 			display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; margin-bottom: 20px;
+			align-items: start;
 		}
 		.card {
 			background: var(--card); border: 1px solid var(--border); border-radius: 16px;
 			padding: 18px 20px; box-shadow: 0 4px 16px rgba(112, 42, 225, 0.04);
 		}
 		.card-head {
-			display: flex; align-items: center; justify-content: space-between;
+			display: flex; align-items: flex-start; justify-content: space-between;
 			gap: 10px; margin-bottom: 14px; flex-wrap: wrap;
 		}
-		.card-title { font-size: 15px; font-weight: 700; }
-		.card-tip { font-size: 12px; color: var(--muted); }
+		.card-title { font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+		.card-scope {
+			font-size: 11px; font-weight: 600; color: var(--primary);
+			background: var(--primary-soft); padding: 2px 8px; border-radius: 999px;
+		}
+		.card-tip { font-size: 12px; color: var(--muted); margin-top: 3px; }
 
-		.bar-list { display: flex; flex-direction: column; gap: 10px; }
+		/* 高频碰撞榜 */
+		.bar-list { display: flex; flex-direction: column; gap: 11px; }
 		.bar-item { display: flex; flex-direction: column; gap: 5px; }
 		.bar-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
 		.bar-host-wrap { display: flex; align-items: center; gap: 6px; min-width: 0; }
+		.bar-rank {
+			width: 18px; height: 18px; border-radius: 6px; font-size: 11px; font-weight: 700;
+			display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+			background: #f2eef9; color: var(--muted);
+		}
+		.bar-rank.top3 { background: var(--primary-soft); color: var(--primary); }
 		.bar-host {
 			font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 			font-size: 12px; font-weight: 600; color: var(--text);
 			overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 		}
 		.bar-num { font-size: 12px; color: var(--muted); white-space: nowrap; flex-shrink: 0; }
-		.bar-num b { color: var(--text); }
-		.bar-bg { height: 8px; background: #f2eef9; border-radius: 999px; overflow: hidden; }
+		.bar-num b { color: var(--text); font-weight: 700; }
+		.bar-bg { height: 7px; background: #f2eef9; border-radius: 999px; overflow: hidden; }
 		.bar-fill { height: 100%; background: linear-gradient(90deg, #702ae1, #a78bfa); border-radius: 999px; min-width: 4px; }
-		.bar-fill.warn { background: linear-gradient(90deg, #dc2626, #f87171); }
 
+		/* 命名规律聚合 */
 		.pattern-list { display: flex; flex-direction: column; gap: 10px; }
 		.pattern-item {
-			padding: 10px 12px; border-radius: 12px; background: #faf8ff;
-			border: 1px solid rgba(112, 42, 225, 0.08); cursor: pointer; transition: border-color 0.15s;
+			padding: 11px 13px; border-radius: 12px; background: #faf8ff;
+			border: 1.5px solid rgba(112, 42, 225, 0.08); cursor: pointer; transition: all 0.15s;
 		}
-		.pattern-item:hover { border-color: var(--primary); }
+		.pattern-item:hover { border-color: var(--primary-border); }
+		.pattern-item.active {
+			border-color: var(--primary); background: rgba(112, 42, 225, 0.06);
+		}
 		.pattern-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
 		.pattern-name { font-family: ui-monospace, Menlo, monospace; font-size: 12px; font-weight: 700; color: var(--primary); }
-		.pattern-meta { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--muted); }
+		.pattern-bar { height: 4px; background: #e9e4f5; border-radius: 999px; overflow: hidden; margin-bottom: 7px; }
+		.pattern-bar-fill { height: 100%; background: var(--green); border-radius: 999px; }
+		.pattern-meta { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--muted); }
 
+		/* 明细表工具栏 */
 		.toolbar {
 			display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
 			gap: 10px; margin-bottom: 14px;
 		}
-		.tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+		.tabs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 		.tab {
 			padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600;
-			background: #f3effa; color: var(--muted); cursor: pointer; border: none;
+			background: #f3effa; color: var(--muted); cursor: pointer; border: none; transition: all 0.15s;
 		}
+		.tab:hover { color: var(--primary); }
 		.tab.active { background: var(--primary); color: #fff; }
+		.active-chip {
+			display: inline-flex; align-items: center; gap: 6px;
+			padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+			background: var(--primary-soft); color: var(--primary); border: 1px solid var(--primary-border);
+			cursor: pointer;
+		}
+		.active-chip:hover { background: rgba(112, 42, 225, 0.14); }
 		.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 		.input, .select {
 			padding: 7px 12px; border-radius: 10px; border: 1px solid var(--border);
@@ -138,6 +186,7 @@
 		}
 		.input:focus, .select:focus { border-color: var(--primary); }
 
+		/* 表格 */
 		.table-wrap { overflow-x: auto; }
 		table { width: 100%; border-collapse: collapse; font-size: 13px; }
 		th, td { text-align: left; padding: 10px 10px; border-bottom: 1px solid #f0edf6; white-space: nowrap; }
@@ -149,14 +198,13 @@
 		.badge {
 			display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
 		}
-		.badge-active { background: var(--green-soft); color: var(--green); }
-		.badge-unused { background: #f1f3f5; color: #64748b; }
-		.badge-unlisted { background: var(--red-soft); color: var(--red); }
+		.badge-hit { background: var(--green-soft); color: var(--green); }
+		.badge-unhit { background: #f1f3f5; color: #64748b; }
 		.badge-platform { background: var(--primary-soft); color: var(--primary); }
 		.badge-idle-fresh { background: var(--green-soft); color: var(--green); }
 		.badge-idle-mid { background: #f1f3f5; color: #64748b; }
 		.badge-idle-stale { background: var(--amber-soft); color: var(--amber); }
-		.mini-bar { width: 64px; height: 6px; background: #eeeaf8; border-radius: 999px; display: inline-block; vertical-align: middle; margin-right: 6px; overflow: hidden; }
+		.mini-bar { width: 56px; height: 6px; background: #eeeaf8; border-radius: 999px; display: inline-block; vertical-align: middle; margin-right: 6px; overflow: hidden; }
 		.mini-fill { height: 100%; background: var(--primary); border-radius: 999px; }
 		.sub-time { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
 
@@ -174,11 +222,12 @@
 </head>
 <body>
 	<div id="app" class="wrap">
+		<!-- 顶部标题 -->
 		<div class="topbar">
 			<div>
-				<h1>CDN 域名碰撞与频率统计</h1>
+				<h1>白名单域名碰撞与频率统计</h1>
 				<div class="sub">
-					纯统计主下载资源（视频/图集）真实解析碰撞频率，自动排除 B 站必走代理、封面图与每日自检 · 更新于 {{ report.summary.generated_at || '-' }}
+					只统计已配置白名单域名的主下载资源碰撞频率（排除 B 站、封面图与每日自检） · 更新于 {{ report.summary.generated_at || '-' }}
 				</div>
 			</div>
 			<div class="actions">
@@ -190,95 +239,117 @@
 			</div>
 		</div>
 
-		<!-- KPI 概览 -->
+		<!-- 核心 KPI 概览 -->
 		<div class="kpi-grid">
 			<div class="kpi">
-				<div class="kpi-label">白名单域名配额（微信上限 200）</div>
-				<div class="kpi-val">{{ report.summary.whitelist_total }} <span style="font-size:14px;color:var(--muted);font-weight:500;">/ {{ report.summary.whitelist_limit }}</span></div>
+				<div class="kpi-label">已配置白名单（微信上限 200）</div>
+				<div class="kpi-val">
+					<span>{{ report.summary.whitelist_total }}</span>
+					<span class="unit">/ {{ report.summary.whitelist_limit }}</span>
+				</div>
 				<div class="progress-track">
 					<div class="progress-fill" :style="{ width: Math.min(100, (report.summary.whitelist_total / 200) * 100) + '%' }"></div>
 				</div>
 			</div>
+			<div class="kpi clickable" @click="jumpToStatus('hit')" title="点击查看已碰撞域名">
+				<div class="kpi-label">已碰撞域名</div>
+				<div class="kpi-val" style="color:var(--green);">
+					<span>{{ report.summary.hit_domain_count }}</span>
+					<span class="unit">个</span>
+				</div>
+				<div class="kpi-sub">占已配置 {{ report.summary.whitelist_total ? Math.round((report.summary.hit_domain_count / report.summary.whitelist_total) * 100) : 0 }}%（点击筛选）</div>
+			</div>
+			<div class="kpi clickable" @click="jumpToStatus('unhit')" title="点击查看未碰撞域名（可清理）">
+				<div class="kpi-label">未碰撞域名</div>
+				<div class="kpi-val" style="color:var(--amber);">
+					<span>{{ report.summary.unhit_domain_count }}</span>
+					<span class="unit">个</span>
+				</div>
+				<div class="kpi-sub">占已配置 {{ report.summary.whitelist_total ? Math.round((report.summary.unhit_domain_count / report.summary.whitelist_total) * 100) : 0 }}%（点击查看可清理名单）</div>
+			</div>
 			<div class="kpi">
-				<div class="kpi-label">白名单碰撞覆盖率</div>
-				<div class="kpi-val" style="color:var(--green);">{{ report.summary.whitelist_coverage_rate }}%</div>
-				<div class="kpi-sub">已覆盖 {{ report.summary.whitelist_hits }} / 总碰撞 {{ report.summary.total_hits }} 次</div>
-			</div>
-			<div class="kpi clickable" @click="jumpToStatus('unused')" title="点击查看 0 碰撞域名">
-				<div class="kpi-label">已碰撞 / 0 碰撞白名单</div>
-				<div class="kpi-val">
-					<span style="color:var(--green);">{{ report.summary.active_whitelist_count }}</span>
-					<span style="font-size:16px;color:var(--muted);font-weight:500;"> / </span>
-					<span style="color:var(--amber);">{{ report.summary.unused_whitelist_count }}</span>
+				<div class="kpi-label">累计总碰撞</div>
+				<div class="kpi-val" style="color:var(--primary);">
+					<span>{{ report.summary.total_hits }}</span>
+					<span class="unit">次</span>
 				</div>
-				<div class="kpi-sub">0 碰撞空置率 {{ report.summary.whitelist_total ? Math.round((report.summary.unused_whitelist_count / report.summary.whitelist_total) * 100) : 0 }}%（点击筛选清理）</div>
-			</div>
-			<div class="kpi clickable" @click="jumpToStatus('unlisted')" title="点击查看未收录新域名">
-				<div class="kpi-label">未收录新域名（待评估加入）</div>
-				<div class="kpi-val" style="color:var(--red);">{{ report.summary.unlisted_count }}</div>
-				<div class="kpi-sub">产生过主资源碰撞但尚未加入 config/direct-domains.json</div>
+				<div class="kpi-sub">全部已配置白名单域名的真实碰撞总计</div>
 			</div>
 		</div>
 
-		<!-- 各平台碰撞概览条 -->
-		<div class="platform-strip" v-if="report.platforms.length > 0">
-			<div
-				class="plat-card"
-				v-for="p in report.platforms"
-				:key="p.platform"
-				:class="{ active: platformFilter === p.platform }"
-				@click="togglePlatformFilter(p.platform)"
-			>
-				<div class="plat-top">
-					<span class="plat-name">{{ p.platform_name }}</span>
-					<span class="plat-cov">覆盖率 {{ p.coverage_rate }}%</span>
+		<!-- 全局唯一平台切换栏（同步联动下方排行、规律与明细） -->
+		<div class="platform-bar-wrap" v-if="report.platforms.length > 0">
+			<div class="section-hint">按平台切换（下方高频榜、命名规律与域名明细将同步联动）</div>
+			<div class="platform-strip">
+				<div
+					class="plat-card"
+					:class="{ active: activePlatform === 'all' }"
+					@click="selectPlatform('all')"
+				>
+					<div class="plat-top">
+						<span class="plat-name">全部平台</span>
+						<span class="plat-quota">已配 {{ report.summary.whitelist_total }}</span>
+					</div>
+					<div class="plat-meta">
+						<span>碰撞 <b>{{ report.summary.total_hits }}</b> 次</span>
+						<span>已碰撞 {{ report.summary.hit_domain_count }} · 未碰撞 {{ report.summary.unhit_domain_count }}</span>
+					</div>
 				</div>
-				<div class="plat-meta">
-					<span>碰撞 <b>{{ p.hit_count }}</b> 次（{{ p.hit_ratio }}%）</span>
-					<span>活跃 {{ p.active_count }} / 已配 {{ p.whitelist_count }}</span>
+				<div
+					class="plat-card"
+					v-for="p in report.platforms"
+					:key="p.platform"
+					:class="{ active: activePlatform === p.platform }"
+					@click="selectPlatform(p.platform)"
+				>
+					<div class="plat-top">
+						<span class="plat-name">{{ p.platform_name }}</span>
+						<span class="plat-quota">已配 {{ p.whitelist_count }}</span>
+					</div>
+					<div class="plat-meta">
+						<span>碰撞 <b>{{ p.hit_count }}</b> 次（{{ p.hit_ratio }}%）</span>
+						<span>已碰撞 {{ p.hit_domain_count }} · 未碰撞 {{ p.unhit_domain_count }}</span>
+					</div>
 				</div>
 			</div>
 		</div>
 
-		<!-- 可视化双栏：TOP 碰撞榜 + 命名规律聚合 -->
+		<!-- 双栏：高频碰撞榜 + 命名规律聚合 -->
 		<div class="two-col">
 			<div class="card">
 				<div class="card-head">
 					<div>
-						<div class="card-title">高频碰撞域名 TOP 15</div>
-						<div class="card-tip">纯按真实碰撞次数排序，看清核心热点节点与平台内占比</div>
+						<div class="card-title">
+							<span>高频碰撞域名 TOP 15</span>
+							<span class="card-scope">{{ activePlatformName }}</span>
+						</div>
+						<div class="card-tip">按碰撞次数倒序，点击域名可复制完整 HTTPS 地址</div>
 					</div>
-					<select class="select" v-model="topPlatformFilter">
-						<option value="all">全部平台</option>
-						<option v-for="p in report.platforms" :key="p.platform" :value="p.platform">
-							仅看{{ p.platform_name }}
-						</option>
-					</select>
 				</div>
-				<div v-if="topDomains.length === 0" class="empty">暂无碰撞数据，触发几次解析后即可看到碰撞热度</div>
+				<div v-if="topDomains.length === 0" class="empty">{{ activePlatformName }}暂无碰撞记录</div>
 				<div v-else class="bar-list">
-					<div class="bar-item" v-for="item in topDomains" :key="item.host">
+					<div class="bar-item" v-for="(item, idx) in topDomains" :key="item.host">
 						<div class="bar-row">
 							<div class="bar-host-wrap">
-								<span class="badge badge-platform" v-if="topPlatformFilter === 'all'">{{ item.platform_name }}</span>
+								<span class="bar-rank" :class="{ top3: idx < 3 }">{{ idx + 1 }}</span>
+								<span class="badge badge-platform" v-if="activePlatform === 'all'">{{ item.platform_name }}</span>
 								<span class="bar-host host-link" @click="copyText('https://' + item.host)" title="点击复制">
 									{{ item.host }}
 								</span>
 							</div>
 							<span class="bar-num">
 								<b>{{ item.hit_count }} 次</b>
-								<template v-if="topPlatformFilter === 'all'">
-									· 平台内 {{ item.platform_hit_ratio }}%（总 {{ item.hit_ratio }}%）
+								<template v-if="activePlatform === 'all'">
+									· 总 {{ item.hit_ratio }}%（{{ item.platform_name }} {{ item.platform_hit_ratio }}%）
 								</template>
 								<template v-else>
-									· 平台内 {{ item.platform_hit_ratio }}%
+									· 占比 {{ item.platform_hit_ratio }}%
 								</template>
 							</span>
 						</div>
 						<div class="bar-bg">
 							<div
 								class="bar-fill"
-								:class="{ warn: item.status === 'unlisted' }"
 								:style="{ width: Math.max(4, Math.round((item.hit_count / maxTopHits) * 100)) + '%' }"
 							></div>
 						</div>
@@ -289,64 +360,72 @@
 			<div class="card">
 				<div class="card-head">
 					<div>
-						<div class="card-title">CDN 域名命名规律聚合</div>
-						<div class="card-tip">点击某条规律可筛选下方明细，快速定位高空置率域名段</div>
+						<div class="card-title">
+							<span>域名命名规律聚合</span>
+							<span class="card-scope">{{ activePlatformName }}</span>
+						</div>
+						<div class="card-tip">点击某条规律可筛选下方明细，绿条代表该段已碰撞比例</div>
 					</div>
 				</div>
-				<div class="pattern-list">
+				<div v-if="scopedPatterns.length === 0" class="empty">当前平台下暂无域名</div>
+				<div v-else class="pattern-list">
 					<div
 						class="pattern-item"
-						v-for="p in report.patterns"
+						v-for="p in scopedPatterns"
 						:key="p.pattern"
-						@click="filterByPattern(p.pattern)"
+						:class="{ active: selectedPattern === p.pattern }"
+						@click="togglePattern(p.pattern)"
 					>
 						<div class="pattern-top">
 							<span class="pattern-name">{{ p.pattern }}</span>
-							<span class="bar-num"><b>碰撞 {{ p.hit_count }} 次</b>（{{ p.hit_ratio }}%）</span>
+							<span class="bar-num"><b>{{ p.hit_count }} 次</b>（{{ p.ratio }}%）</span>
+						</div>
+						<div class="pattern-bar">
+							<div
+								class="pattern-bar-fill"
+								:style="{ width: (p.domain_count ? Math.round((p.hit_domain_count / p.domain_count) * 100) : 0) + '%' }"
+							></div>
 						</div>
 						<div class="pattern-meta">
-							<span>域名总数：<b>{{ p.domain_count }}</b></span>
-							<span style="color:var(--green);">已碰撞：{{ p.active_domain_count }}</span>
-							<span style="color:var(--amber);">0 碰撞：{{ p.unused_domain_count }}</span>
-							<span v-if="p.unlisted_domain_count > 0" style="color:var(--red);">未收录：{{ p.unlisted_domain_count }}</span>
+							<span>共 <b>{{ p.domain_count }}</b> 个</span>
+							<span style="color:var(--green);">已碰撞 {{ p.hit_domain_count }}</span>
+							<span style="color:var(--amber);">未碰撞 {{ p.unhit_domain_count }}</span>
 						</div>
 					</div>
 				</div>
 			</div>
 		</div>
 
-		<!-- 全量域名明细表 -->
+		<!-- 白名单域名碰撞明细 -->
 		<div class="card" id="detail-table">
 			<div class="card-head">
-				<div class="card-title">全量域名碰撞明细（{{ filteredDomains.length }} 条）</div>
+				<div class="card-title">
+					<span>域名碰撞明细</span>
+					<span class="card-scope">{{ activePlatformName }} · {{ filteredDomains.length }} 条</span>
+				</div>
 				<div class="actions">
-					<button class="btn" @click="copyByStatus('unlisted')">复制未收录域名 ({{ report.summary.unlisted_count }})</button>
-					<button class="btn" @click="copyByStatus('unused')">复制 0 碰撞域名 ({{ report.summary.unused_whitelist_count }})</button>
+					<button class="btn" @click="copyUnhitDomains">
+						复制未碰撞域名 ({{ scopedStatusCount('unhit') }})
+					</button>
 				</div>
 			</div>
 
 			<div class="toolbar">
 				<div class="tabs">
 					<button class="tab" :class="{ active: statusFilter === 'all' }" @click="statusFilter = 'all'">
-						全部 ({{ report.domains.length }})
+						全部 ({{ scopedDomains.length }})
 					</button>
-					<button class="tab" :class="{ active: statusFilter === 'active' }" @click="statusFilter = 'active'">
-						已碰撞 ({{ countByStatus('active') }})
+					<button class="tab" :class="{ active: statusFilter === 'hit' }" @click="statusFilter = 'hit'">
+						已碰撞 ({{ scopedStatusCount('hit') }})
 					</button>
-					<button class="tab" :class="{ active: statusFilter === 'unused' }" @click="statusFilter = 'unused'">
-						0 碰撞 ({{ countByStatus('unused') }})
+					<button class="tab" :class="{ active: statusFilter === 'unhit' }" @click="statusFilter = 'unhit'">
+						未碰撞 ({{ scopedStatusCount('unhit') }})
 					</button>
-					<button class="tab" :class="{ active: statusFilter === 'unlisted' }" @click="statusFilter = 'unlisted'">
-						未收录待加 ({{ countByStatus('unlisted') }})
-					</button>
+					<span class="active-chip" v-if="selectedPattern" @click="selectedPattern = ''" title="点击清除规律筛选">
+						规律：{{ selectedPattern }} ×
+					</span>
 				</div>
 				<div class="filters">
-					<select class="select" v-model="platformFilter">
-						<option value="all">全部平台</option>
-						<option v-for="p in report.platforms" :key="p.platform" :value="p.platform">
-							{{ p.platform_name }}（{{ p.whitelist_count + p.unlisted_count }}）
-						</option>
-					</select>
 					<select class="select" v-model="mediaTypeFilter">
 						<option value="all">全部类型</option>
 						<option value="video">视频</option>
@@ -361,51 +440,52 @@
 					<thead>
 						<tr>
 							<th>域名（点击复制）</th>
-							<th>平台</th>
+							<th v-if="activePlatform === 'all'">平台</th>
 							<th>类型</th>
 							<th>命名规律</th>
 							<th>状态</th>
 							<th>碰撞次数</th>
-							<th>平台内占比</th>
-							<th>全站占比</th>
-							<th>最近碰撞 / 闲置</th>
+							<th>{{ activePlatform === 'all' ? '本平台占比' : '平台占比' }}</th>
+							<th v-if="activePlatform === 'all'">全站占比</th>
+							<th>最近碰撞</th>
 						</tr>
 					</thead>
 					<tbody>
 						<tr v-if="filteredDomains.length === 0">
-							<td colspan="9" class="empty">没有匹配的域名记录</td>
+							<td :colspan="activePlatform === 'all' ? 9 : 7" class="empty">没有匹配的域名记录</td>
 						</tr>
 						<tr v-for="item in filteredDomains" :key="item.host">
 							<td class="mono">
 								<span class="host-link" @click="copyText('https://' + item.host)">{{ item.host }}</span>
 							</td>
-							<td><span class="badge badge-platform">{{ item.platform_name }}</span></td>
+							<td v-if="activePlatform === 'all'"><span class="badge badge-platform">{{ item.platform_name }}</span></td>
 							<td>{{ item.media_type === 'video' ? '视频' : item.media_type === 'image' ? '图文' : '未知' }}</td>
 							<td class="mono" style="color:var(--muted);">{{ item.pattern }}</td>
 							<td>
-								<span v-if="item.status === 'active'" class="badge badge-active">已碰撞</span>
-								<span v-else-if="item.status === 'unlisted'" class="badge badge-unlisted">未收录</span>
-								<span v-else class="badge badge-unused">0 碰撞</span>
+								<span v-if="item.status === 'hit'" class="badge badge-hit">已碰撞</span>
+								<span v-else class="badge badge-unhit">未碰撞</span>
 							</td>
 							<td>
 								<span class="mini-bar" v-if="item.hit_count > 0">
-									<span class="mini-fill" :style="{ width: Math.max(8, Math.round((item.hit_count / maxHits) * 100)) + '%' }"></span>
+									<span class="mini-fill" :style="{ width: Math.max(8, Math.round((item.hit_count / maxScopedHits) * 100)) + '%' }"></span>
 								</span>
 								<b>{{ item.hit_count }}</b>
 							</td>
 							<td>
 								<b v-if="item.platform_hit_ratio > 0">{{ item.platform_hit_ratio }}%</b>
-								<span v-else style="color:var(--muted);">0%</span>
+								<span v-else style="color:var(--light-muted);">-</span>
 							</td>
-							<td style="color:var(--muted);">{{ item.hit_ratio }}%</td>
+							<td v-if="activePlatform === 'all'" style="color:var(--muted);">
+								{{ item.hit_ratio > 0 ? item.hit_ratio + '%' : '-' }}
+							</td>
 							<td>
 								<template v-if="item.hit_count > 0">
-									<span v-if="item.idle_days === 0" class="badge badge-idle-fresh">今日活跃</span>
+									<span v-if="item.idle_days === 0" class="badge badge-idle-fresh">今天</span>
 									<span v-else-if="item.idle_days !== null && item.idle_days < 7" class="badge badge-idle-mid">{{ item.idle_days }} 天前</span>
-									<span v-else-if="item.idle_days !== null" class="badge badge-idle-stale">已闲置 {{ item.idle_days }} 天</span>
+									<span v-else-if="item.idle_days !== null" class="badge badge-idle-stale">闲置 {{ item.idle_days }} 天</span>
 									<span class="sub-time mono">{{ item.last_seen_at }}</span>
 								</template>
-								<span v-else class="badge badge-unused">从未碰撞</span>
+								<span v-else style="color:var(--light-muted);">未碰撞</span>
 							</td>
 						</tr>
 					</tbody>
@@ -423,21 +503,18 @@
 			setup() {
 				const loading = ref(false);
 				const toastMsg = ref('');
+				const activePlatform = ref('all');
+				const selectedPattern = ref('');
 				const statusFilter = ref('all');
-				const platformFilter = ref('all');
-				const topPlatformFilter = ref('all');
 				const mediaTypeFilter = ref('all');
 				const keyword = ref('');
 				const report = ref({
 					summary: {
 						whitelist_total: 0,
 						whitelist_limit: 200,
-						active_whitelist_count: 0,
-						unused_whitelist_count: 0,
-						unlisted_count: 0,
+						hit_domain_count: 0,
+						unhit_domain_count: 0,
 						total_hits: 0,
-						whitelist_hits: 0,
-						whitelist_coverage_rate: 100,
 						generated_at: ''
 					},
 					platforms: [],
@@ -483,53 +560,91 @@
 					}
 				};
 
+				const activePlatformName = computed(() => {
+					if (activePlatform.value === 'all') return '全部平台';
+					const found = report.value.platforms.find((p) => p.platform === activePlatform.value);
+					return found ? found.platform_name : activePlatform.value;
+				});
+
+				const scopedDomains = computed(() => {
+					if (activePlatform.value === 'all') return report.value.domains;
+					return report.value.domains.filter((d) => d.platform === activePlatform.value);
+				});
+
 				const topDomains = computed(() =>
-					report.value.domains
-						.filter((d) => d.hit_count > 0 && (topPlatformFilter.value === 'all' || d.platform === topPlatformFilter.value))
-						.slice(0, 15)
+					scopedDomains.value.filter((d) => d.hit_count > 0).slice(0, 15)
 				);
 
 				const maxTopHits = computed(() =>
 					Math.max(1, ...topDomains.value.map((d) => d.hit_count))
 				);
 
-				const maxHits = computed(() =>
-					Math.max(1, ...report.value.domains.map((d) => d.hit_count))
+				const maxScopedHits = computed(() =>
+					Math.max(1, ...scopedDomains.value.map((d) => d.hit_count))
 				);
 
-				const countByStatus = (st) =>
-					report.value.domains.filter((d) => d.status === st).length;
+				const scopedPatterns = computed(() => {
+					const map = new Map();
+					let totalScopedHits = 0;
+					for (const d of scopedDomains.value) {
+						totalScopedHits += d.hit_count;
+						if (!map.has(d.pattern)) {
+							map.set(d.pattern, {
+								pattern: d.pattern,
+								domain_count: 0,
+								hit_domain_count: 0,
+								unhit_domain_count: 0,
+								hit_count: 0
+							});
+						}
+						const pat = map.get(d.pattern);
+						pat.domain_count += 1;
+						if (d.status === 'hit') pat.hit_domain_count += 1;
+						else pat.unhit_domain_count += 1;
+						pat.hit_count += d.hit_count;
+					}
+					return Array.from(map.values())
+						.map((p) => ({
+							...p,
+							ratio: totalScopedHits > 0 ? Number(((p.hit_count / totalScopedHits) * 100).toFixed(1)) : 0
+						}))
+						.sort((a, b) => b.hit_count - a.hit_count || b.domain_count - a.domain_count);
+				});
+
+				const scopedStatusCount = (st) =>
+					scopedDomains.value.filter((d) => d.status === st).length;
 
 				const filteredDomains = computed(() => {
 					const kw = keyword.value.toLowerCase();
-					return report.value.domains.filter((d) => {
+					return scopedDomains.value.filter((d) => {
 						if (statusFilter.value !== 'all' && d.status !== statusFilter.value) return false;
-						if (platformFilter.value !== 'all' && d.platform !== platformFilter.value) return false;
+						if (selectedPattern.value && d.pattern !== selectedPattern.value) return false;
 						if (mediaTypeFilter.value !== 'all' && d.media_type !== mediaTypeFilter.value) return false;
 						if (kw && !d.host.toLowerCase().includes(kw) && !d.pattern.toLowerCase().includes(kw)) return false;
 						return true;
 					});
 				});
 
+				const selectPlatform = (pKey) => {
+					activePlatform.value = pKey;
+					selectedPattern.value = '';
+				};
+
+				const togglePattern = (pat) => {
+					selectedPattern.value = selectedPattern.value === pat ? '' : pat;
+					if (selectedPattern.value) {
+						statusFilter.value = 'all';
+						const el = document.getElementById('detail-table');
+						if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+					}
+				};
+
 				const jumpToStatus = (st) => {
+					activePlatform.value = 'all';
+					selectedPattern.value = '';
 					statusFilter.value = st;
-					platformFilter.value = 'all';
 					mediaTypeFilter.value = 'all';
 					keyword.value = '';
-					const el = document.getElementById('detail-table');
-					if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-				};
-
-				const togglePlatformFilter = (pKey) => {
-					platformFilter.value = platformFilter.value === pKey ? 'all' : pKey;
-					topPlatformFilter.value = platformFilter.value;
-				};
-
-				const filterByPattern = (pat) => {
-					statusFilter.value = 'all';
-					platformFilter.value = 'all';
-					mediaTypeFilter.value = 'all';
-					keyword.value = pat;
 					const el = document.getElementById('detail-table');
 					if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 				};
@@ -550,26 +665,24 @@
 					}
 				};
 
-				const copyByStatus = (st) => {
-					const list = report.value.domains.filter((d) => d.status === st);
+				const copyUnhitDomains = () => {
+					const list = scopedDomains.value.filter((d) => d.status === 'unhit');
 					if (list.length === 0) {
-						showToast('当前没有可复制的域名');
+						showToast('当前没有未碰撞域名');
 						return;
 					}
-					const text = st === 'unlisted'
-						? list.map((d) => 'https://' + d.host).join('\n')
-						: list.map((d) => d.host).join('\n');
-					copyText(text);
+					copyText(list.map((d) => d.host).join('\n'));
 				};
 
 				onMounted(loadStats);
 
 				return {
-					loading, toastMsg, statusFilter, platformFilter, topPlatformFilter,
-					mediaTypeFilter, keyword, report,
-					topDomains, maxTopHits, maxHits, filteredDomains,
-					loadStats, refreshFromOss, countByStatus, jumpToStatus,
-					togglePlatformFilter, filterByPattern, copyText, copyByStatus
+					loading, toastMsg, activePlatform, activePlatformName, selectedPattern,
+					statusFilter, mediaTypeFilter, keyword, report,
+					scopedDomains, topDomains, maxTopHits, maxScopedHits,
+					scopedPatterns, filteredDomains,
+					loadStats, refreshFromOss, selectPlatform, togglePattern,
+					jumpToStatus, scopedStatusCount, copyText, copyUnhitDomains
 				};
 			}
 		}).mount('#app');

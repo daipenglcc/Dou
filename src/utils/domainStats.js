@@ -60,9 +60,9 @@ function getHostPattern(host) {
 }
 
 /**
- * 异步记录一次真实解析产出的主下载媒体 CDN 域名（同一次解析同一域名去重只记 1 次）
- * - 仅统计 url_list 主下载资源（不混入视频封面 cover，避免封面图域名稀释主榜与误报未收录）
- * - 自动排除 B 站等必然走代理的平台/域名（不占用微信 200 个直连白名单配额）
+ * 异步记录已配置白名单域名的真实主媒体碰撞次数（同一次解析同一域名去重只记 1 次）
+ * - 仅统计 url_list 主下载资源（不混入视频封面 cover）
+ * - 仅统计已配置在 DIRECT_DOMAINS 中的域名（未收录新域名由邮件告警负责，不混入碰撞表）
  */
 function recordParsedDomainsAsync(videoInfo) {
 	if (!videoInfo || !videoInfo.project) return
@@ -77,12 +77,13 @@ function recordParsedDomainsAsync(videoInfo) {
 		const raw = String(u || '').trim()
 		if (!raw || raw.includes('/api/proxyFile?url=')) continue
 		const host = extractHostname(raw)
-		if (!host || host === 'douyin.vues.cn' || host === 'download.vues.cn') continue
-		if (isAlwaysProxyHost(host, platform)) continue
+		if (!host || !isDirectDomain(host) || isAlwaysProxyHost(host, platform)) continue
 		if (!hostMap.has(host)) {
+			// 优先按域名本身反推所属平台（防止头条同步抖音作品时把 douyinpic.com 错归到头条）
+			const hostPlatform = inferPlatformFromHost(host)
 			hostMap.set(host, {
 				host,
-				platform: platform !== 'unknown' ? platform : inferPlatformFromHost(host),
+				platform: hostPlatform !== 'unknown' ? hostPlatform : platform,
 				mediaType:
 					projectType !== 'unknown' ? projectType : inferMediaTypeFromUrl(host, raw)
 			})
@@ -114,7 +115,7 @@ function recordParsedDomainsAsync(videoInfo) {
 }
 
 /**
- * 异步累加代理降级次数（供 healthCheck.reportProxyFallbackDomain 底层审计记录，不参与碰撞频次排名）
+ * 异步累加代理降级次数（供 healthCheck 底层审计记录，不参与白名单碰撞统计展示）
  */
 function recordFallbackDomainHitAsync({ host, platform = 'unknown', mediaType = 'unknown' }) {
 	const resolvedHost = extractHostname(host)
@@ -143,8 +144,8 @@ function recordFallbackDomainHitAsync({ host, platform = 'unknown', mediaType = 
 }
 
 /**
- * 聚合全部直连白名单域名 + 真实解析碰撞次数、全站/平台内碰撞占比、闲置天数与命名规律
- * 纯聚焦「可配置白名单的碰撞频率与空置分析」，排除 B 站必走代理域名且不混入历史降级计数
+ * 聚合全部已配置白名单域名的碰撞次数、全站/平台占比、闲置天数与命名规律
+ * 只面向 DIRECT_DOMAINS 白名单（不混入未收录域名与 B 站必走代理域名）
  */
 async function getDomainStatsReport() {
 	const hitRes = await dbQuery(`
@@ -152,47 +153,47 @@ async function getDomainStatsReport() {
 		FROM domain_hit_stats
 	`)
 
-	const statsByHost = new Map()
-
+	const dbRowsByHost = new Map()
 	for (const row of hitRes?.rows || []) {
 		const host = extractHostname(row.host)
-		if (!host) continue
-		const platform = row.platform || inferPlatformFromHost(host)
-		if (isAlwaysProxyHost(host, platform)) continue
-
-		const hitCount = Number(row.hit_count) || 0
-		const inWhitelist = isDirectDomain(host)
-		// 非白名单域名只有产生过真实解析碰撞才纳入「未收录待评估」列表（忽略仅因历史降级产生的 0 碰撞记录）
-		if (!inWhitelist && hitCount === 0) continue
-
-		statsByHost.set(host, {
-			host,
-			platform,
-			media_type: row.media_type || inferMediaTypeFromUrl(host, ''),
-			hit_count: hitCount,
-			first_seen_at: hitCount > 0 ? row.first_seen_at || '' : '',
-			last_seen_at: hitCount > 0 ? row.last_seen_at || '' : ''
-		})
+		if (host) dbRowsByHost.set(host, row)
 	}
 
-	// 确保当前白名单中全部域名都出现在报表中（0 次碰撞的标记为 unused）
+	// 仅以当前白名单 DIRECT_DOMAINS 为全集统计每个已配置域名的碰撞表现
+	const rawList = []
+	const seen = new Set()
 	for (const wlHost of DIRECT_DOMAINS) {
 		const host = extractHostname(wlHost)
-		if (!host || statsByHost.has(host)) continue
-		statsByHost.set(host, {
+		if (!host || seen.has(host)) continue
+		seen.add(host)
+
+		const row = dbRowsByHost.get(host)
+		const hitCount = Number(row?.hit_count) || 0
+		// 优先按域名后缀本身归属平台，避免历史脏数据把 douyinpic.com 错算到今日头条
+		const inferredPlatform = inferPlatformFromHost(host)
+		const platform =
+			inferredPlatform !== 'unknown'
+				? inferredPlatform
+				: row?.platform && row.platform !== 'unknown'
+					? row.platform
+					: 'unknown'
+		const mediaType =
+			row?.media_type && row.media_type !== 'unknown'
+				? row.media_type
+				: inferMediaTypeFromUrl(host, '')
+
+		rawList.push({
 			host,
-			platform: inferPlatformFromHost(host),
-			media_type: inferMediaTypeFromUrl(host, ''),
-			hit_count: 0,
-			first_seen_at: '',
-			last_seen_at: ''
+			platform,
+			media_type: mediaType,
+			hit_count: hitCount,
+			first_seen_at: hitCount > 0 ? row?.first_seen_at || '' : '',
+			last_seen_at: hitCount > 0 ? row?.last_seen_at || '' : ''
 		})
 	}
 
-	const rawList = Array.from(statsByHost.values())
 	const totalHits = rawList.reduce((acc, item) => acc + item.hit_count, 0)
 
-	// 先统计各平台总碰撞次数，用于计算「平台内碰撞占比」
 	const platformHitTotals = new Map()
 	for (const item of rawList) {
 		const pKey = item.platform || 'unknown'
@@ -204,21 +205,13 @@ async function getDomainStatsReport() {
 
 	const domains = rawList
 		.map((item) => {
-			const inWhitelist = isDirectDomain(item.host)
 			const meta = getPlatformMeta(item.platform)
 			const platformTotalHits = platformHitTotals.get(item.platform || 'unknown') || 0
-			let status = 'unused'
-			if (!inWhitelist) {
-				status = 'unlisted'
-			} else if (item.hit_count > 0) {
-				status = 'active'
-			}
 			return {
 				...item,
 				platform_name: meta.name || item.platform,
 				suffix: getRootSuffix(item.host),
 				pattern: getHostPattern(item.host),
-				in_whitelist: inWhitelist,
 				hit_ratio:
 					totalHits > 0 ? Number(((item.hit_count / totalHits) * 100).toFixed(1)) : 0,
 				platform_hit_ratio:
@@ -227,17 +220,14 @@ async function getDomainStatsReport() {
 						: 0,
 				idle_days:
 					item.hit_count > 0 ? calcIdleDays(item.last_seen_at, todayDateKey) : null,
-				status
+				status: item.hit_count > 0 ? 'hit' : 'unhit'
 			}
 		})
 		.sort((a, b) => {
 			if (b.hit_count !== a.hit_count) return b.hit_count - a.hit_count
-			if (a.status === 'unlisted' && b.status !== 'unlisted') return -1
-			if (b.status === 'unlisted' && a.status !== 'unlisted') return 1
 			return a.host.localeCompare(b.host)
 		})
 
-	// 按平台聚合 + 按命名规律聚合
 	const platformMap = new Map()
 	const patternMap = new Map()
 
@@ -248,21 +238,15 @@ async function getDomainStatsReport() {
 				platform: pKey,
 				platform_name: d.platform_name,
 				whitelist_count: 0,
-				active_count: 0,
-				unused_count: 0,
-				unlisted_count: 0,
-				hit_count: 0,
-				whitelist_hit_count: 0
+				hit_domain_count: 0,
+				unhit_domain_count: 0,
+				hit_count: 0
 			})
 		}
 		const pStat = platformMap.get(pKey)
-		if (d.in_whitelist) {
-			pStat.whitelist_count += 1
-			pStat.whitelist_hit_count += d.hit_count
-		}
-		if (d.status === 'active') pStat.active_count += 1
-		if (d.status === 'unused') pStat.unused_count += 1
-		if (d.status === 'unlisted') pStat.unlisted_count += 1
+		pStat.whitelist_count += 1
+		if (d.status === 'hit') pStat.hit_domain_count += 1
+		else pStat.unhit_domain_count += 1
 		pStat.hit_count += d.hit_count
 
 		if (!patternMap.has(d.pattern)) {
@@ -270,30 +254,29 @@ async function getDomainStatsReport() {
 				pattern: d.pattern,
 				suffix: d.suffix,
 				domain_count: 0,
-				active_domain_count: 0,
-				unused_domain_count: 0,
-				unlisted_domain_count: 0,
+				hit_domain_count: 0,
+				unhit_domain_count: 0,
 				hit_count: 0
 			})
 		}
 		const pat = patternMap.get(d.pattern)
 		pat.domain_count += 1
-		if (d.status === 'active') pat.active_domain_count += 1
-		if (d.status === 'unused') pat.unused_domain_count += 1
-		if (d.status === 'unlisted') pat.unlisted_domain_count += 1
+		if (d.status === 'hit') pat.hit_domain_count += 1
+		else pat.unhit_domain_count += 1
 		pat.hit_count += d.hit_count
 	}
 
 	const platforms = Array.from(platformMap.values())
 		.map((p) => ({
 			...p,
-			hit_ratio: totalHits > 0 ? Number(((p.hit_count / totalHits) * 100).toFixed(1)) : 0,
-			coverage_rate:
-				p.hit_count > 0
-					? Number(((p.whitelist_hit_count / p.hit_count) * 100).toFixed(1))
-					: 100
+			hit_ratio: totalHits > 0 ? Number(((p.hit_count / totalHits) * 100).toFixed(1)) : 0
 		}))
-		.sort((a, b) => b.hit_count - a.hit_count || b.whitelist_count - a.whitelist_count)
+		.sort((a, b) => {
+			// 把「其他」固定排在最后，其余按碰撞次数倒序
+			if (a.platform === 'unknown' && b.platform !== 'unknown') return 1
+			if (b.platform === 'unknown' && a.platform !== 'unknown') return -1
+			return b.hit_count - a.hit_count || b.whitelist_count - a.whitelist_count
+		})
 
 	const patterns = Array.from(patternMap.values())
 		.map((pat) => ({
@@ -302,26 +285,17 @@ async function getDomainStatsReport() {
 		}))
 		.sort((a, b) => b.hit_count - a.hit_count || b.domain_count - a.domain_count)
 
-	const whitelistTotal = DIRECT_DOMAINS.length
-	const activeWhitelistCount = domains.filter((d) => d.status === 'active').length
-	const unusedWhitelistCount = domains.filter((d) => d.status === 'unused').length
-	const unlistedCount = domains.filter((d) => d.status === 'unlisted').length
-	const whitelistHits = domains
-		.filter((d) => d.in_whitelist)
-		.reduce((acc, d) => acc + d.hit_count, 0)
-	const whitelistCoverageRate =
-		totalHits > 0 ? Number(((whitelistHits / totalHits) * 100).toFixed(1)) : 100
+	const whitelistTotal = domains.length
+	const hitDomainCount = domains.filter((d) => d.status === 'hit').length
+	const unhitDomainCount = whitelistTotal - hitDomainCount
 
 	return {
 		summary: {
 			whitelist_total: whitelistTotal,
 			whitelist_limit: 200,
-			active_whitelist_count: activeWhitelistCount,
-			unused_whitelist_count: unusedWhitelistCount,
-			unlisted_count: unlistedCount,
+			hit_domain_count: hitDomainCount,
+			unhit_domain_count: unhitDomainCount,
 			total_hits: totalHits,
-			whitelist_hits: whitelistHits,
-			whitelist_coverage_rate: whitelistCoverageRate,
 			generated_at: generatedAt
 		},
 		platforms,
