@@ -439,13 +439,17 @@ function needsConfigAlertForWhitelistedHost(reason) {
 }
 
 /**
- * 查询数据库中近期线上真实触发的未配置降级代理域名（最近 7 天）
+ * 查询数据库中近期线上真实触发的未配置降级代理域名：
+ * - 未收录在 DIRECT_DOMAINS 中的新域名：保留最近 7 天提醒，直到补入白名单
+ * - 已收录在 DIRECT_DOMAINS 中的域名：仅当最近 24 小时内仍触发微信后台漏配/CORS/403 时提醒，避免历史旧记录连续 7 天幽灵误报
  */
 async function fetchRecentReportedFallbackDomains() {
 	if (!getDB()) return []
 
 	try {
-		const sinceIso = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
+		const nowMs = Date.now()
+		const sinceIso = new Date(nowMs - 7 * 24 * 60 * 60 * 1000).toISOString()
+		const whitelistedAlertWindowMs = 24 * 60 * 60 * 1000
 		const res = await dbQuery(
 			`
 			SELECT host, platform, media_type, source, reason, hit_count, updated_at
@@ -459,18 +463,28 @@ async function fetchRecentReportedFallbackDomains() {
 		if (!res) return []
 		return (res.rows || [])
 			.filter((row) => row.host && !isAlwaysProxyHost(row.host, row.platform))
-			.filter(
-				(row) => !isDirectDomain(row.host) || needsConfigAlertForWhitelistedHost(row.reason)
-			)
-			.map((row) => ({
-				host: row.host,
-				platform: row.platform || 'unknown',
-				platformName: PLATFORM_NAMES[row.platform] || row.platform || '未知平台',
-				mediaType: row.media_type || 'unknown',
-				source: `线上降级(${row.source || 'web'} · ${row.hit_count || 1}次)`,
-				inDirectWhitelist: isDirectDomain(row.host),
-				reason: row.reason || '线上触发代理降级'
-			}))
+			.filter((row) => {
+				if (!isDirectDomain(row.host)) return true
+				if (!needsConfigAlertForWhitelistedHost(row.reason)) return false
+				const updatedMs = new Date(row.updated_at).getTime()
+				return Number.isFinite(updatedMs) && nowMs - updatedMs <= whitelistedAlertWindowMs
+			})
+			.map((row) => {
+				const inWhitelist = isDirectDomain(row.host)
+				const rawReason = row.reason || '线上触发代理降级'
+				const displayReason = inWhitelist
+					? `[已在 direct-domains.json，请核对微信后台] ${rawReason}`
+					: rawReason
+				return {
+					host: row.host,
+					platform: row.platform || 'unknown',
+					platformName: PLATFORM_NAMES[row.platform] || row.platform || '未知平台',
+					mediaType: row.media_type || 'unknown',
+					source: `线上降级(${row.source || 'web'} · ${row.hit_count || 1}次)`,
+					inDirectWhitelist: inWhitelist,
+					reason: displayReason
+				}
+			})
 	} catch (e) {
 		console.warn('[healthCheck] 查询线上降级域名记录失败:', e.message)
 		return []

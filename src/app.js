@@ -12,6 +12,7 @@ const { initDB, closeDB } = require('./utils/db')
 const { startDirectDomainsAutoRefresh } = require('./utils/directDomains')
 const { runHealthCheckAndNotify } = require('./utils/healthCheck')
 const { backupDatabaseAndEmail } = require('./utils/dbBackup')
+const { getMpConfig } = require('./utils/mpConfig')
 
 const app = new Koa()
 app.proxy = true
@@ -34,7 +35,8 @@ function getCanonicalOrigin(ctx) {
 router.get('/', async (ctx) => {
 	await ctx.render('index/index', {
 		title: '天天下载 - 免费抖音小红书快手B站今日头条无水印视频解析下载工具',
-		siteOrigin: getCanonicalOrigin(ctx)
+		siteOrigin: getCanonicalOrigin(ctx),
+		shareImageUrl: getMpConfig().share.imageUrl
 	})
 })
 

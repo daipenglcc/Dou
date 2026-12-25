@@ -36,7 +36,7 @@ const MP_CONFIG = {
 	// 首页分享配置
 	share: {
 		title: '快速解析视频，支持无水印下载',
-		imageUrl: 'https://daipeng2020.oss-cn-beijing.aliyuncs.com/douyin/share2.png?v=2'
+		imageUrl: 'https://daipeng2020.oss-cn-beijing.aliyuncs.com/douyin/share-main.jpeg'
 	},
 	// 网络与并发控制参数
 	parseTimeoutMs: 15000,
