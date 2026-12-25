@@ -19,6 +19,7 @@ const {
 	extractHostname,
 	isAllowedMediaHost,
 	isAlwaysProxyHost,
+	isNonDirectRelayHost,
 	isDirectDomain,
 	attachDirectFlags,
 	refreshDirectDomainsFromOss
@@ -105,6 +106,7 @@ async function handleMediaProxy(ctx, { asDownloadStream = false } = {}) {
 		targetHost &&
 		isAllowedMediaHost(targetHost) &&
 		!isAlwaysProxyHost(targetHost, platform) &&
+		!isNonDirectRelayHost(targetHost) &&
 		(isClientFallback || !isDirectDomain(targetHost))
 	) {
 		reportProxyFallbackDomain({

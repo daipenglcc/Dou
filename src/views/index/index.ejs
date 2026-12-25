@@ -2140,10 +2140,14 @@
 						return '';
 					});
 
-					// 视频播放 Src（B 站防盗链走 Cloudflare 代理，其他平台直连）
+					// 视频播放 Src（优先按服务端 preview_use_proxy 决定是否走代理，兼容 B 站与中转调度域名）
 					const videoProxySrc = computed(() => {
 						if (!rawVideoUrl.value) return '';
-						if (parseResult.value?.platform === 'bilibili') {
+						const useProxy =
+							parseResult.value?.project?.preview_use_proxy !== undefined
+								? Boolean(parseResult.value.project.preview_use_proxy)
+								: parseResult.value?.platform === 'bilibili';
+						if (useProxy) {
 							return `${WORKER_BASE}/api/proxyFile?url=${encodeURIComponent(rawVideoUrl.value)}&mediaType=video`;
 						}
 						return rawVideoUrl.value;

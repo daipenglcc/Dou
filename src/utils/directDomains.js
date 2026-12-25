@@ -48,6 +48,8 @@ const ALLOWED_HOST_SUFFIXES = [
 
 // 已知因强防盗链（Referer 校验）必然需要走代理的域名特征（如 B 站）
 const ALWAYS_PROXY_HOST_PATTERN = /bilivideo\.|hdslb\.com|akamaized\.net|bilibili\.com/i
+// 已知为平台 302 调度中转接口（带微信 Referer 返回空 JSON 且无 CORS，只能走代理且不应提醒加入直连白名单）
+const NON_DIRECT_RELAY_HOST_PATTERN = /(?:^|\.)amemv\.com$|^aweme\.snssdk\.com$/i
 
 // 阿里云 OSS 远程直连域名配置地址（支持环境变量 DIRECT_DOMAINS_OSS_URL 覆盖，设为 off 可禁用远程拉取）
 const DEFAULT_DIRECT_DOMAINS_OSS_URL =
@@ -192,6 +194,11 @@ function isAlwaysProxyHost(urlOrHost, platform = '') {
 	return Boolean(h && ALWAYS_PROXY_HOST_PATTERN.test(h))
 }
 
+function isNonDirectRelayHost(urlOrHost) {
+	const h = extractHostname(urlOrHost)
+	return Boolean(h && NON_DIRECT_RELAY_HOST_PATTERN.test(h))
+}
+
 function isDirectDomain(urlOrHost) {
 	const h = extractHostname(urlOrHost)
 	return Boolean(h && directDomainSet.has(h))
@@ -281,7 +288,7 @@ function attachDirectFlags(videoInfo, isDirectMode = true) {
 	videoInfo.project.direct_flags = videoInfo.project.url_list.map((url) => {
 		if (!isDirectMode || !url) return false
 		if (String(url).includes('/api/proxyFile?url=')) return false
-		if (isAlwaysProxyHost(url, platform)) return false
+		if (isAlwaysProxyHost(url, platform) || isNonDirectRelayHost(url)) return false
 		return isDirectDomain(url)
 	})
 
@@ -289,7 +296,9 @@ function attachDirectFlags(videoInfo, isDirectMode = true) {
 	videoInfo.project.preview_use_proxy =
 		videoInfo.project.type === 'video' &&
 		isDirectMode &&
-		Boolean(firstUrl && isAlwaysProxyHost(firstUrl, platform))
+		Boolean(
+			firstUrl && (isAlwaysProxyHost(firstUrl, platform) || isNonDirectRelayHost(firstUrl))
+		)
 
 	const { maxDownloadSizeBytes, maxDownloadLimitMsg } = getDownloadConfig()
 	const firstSize = Array.isArray(videoInfo.project.size_list)
@@ -309,12 +318,14 @@ function attachDirectFlags(videoInfo, isDirectMode = true) {
 module.exports = {
 	ALLOWED_HOST_SUFFIXES,
 	ALWAYS_PROXY_HOST_PATTERN,
+	NON_DIRECT_RELAY_HOST_PATTERN,
 	DIRECT_DOMAINS,
 	DEFAULT_MAX_DOWNLOAD_SIZE_MB,
 	getDownloadConfig,
 	extractHostname,
 	isAllowedMediaHost,
 	isAlwaysProxyHost,
+	isNonDirectRelayHost,
 	isDirectDomain,
 	inferPlatformFromHost,
 	inferMediaTypeFromUrl,

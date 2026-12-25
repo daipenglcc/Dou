@@ -8,6 +8,7 @@ const {
 	extractHostname,
 	isAllowedMediaHost,
 	isAlwaysProxyHost,
+	isNonDirectRelayHost,
 	isDirectDomain,
 	inferPlatformFromHost,
 	inferMediaTypeFromUrl
@@ -161,8 +162,8 @@ async function checkMediaUrl(url, platform = '') {
 			}
 		}
 
-		// B 站等已知强防盗链平台必然走代理，不再误判为“缺失白名单”
-		if (alwaysProxy) {
+		// B 站强防盗链平台或 amemv.com 等 302 调度中转域名必然走代理，不再误判为“缺失白名单”
+		if (alwaysProxy || isNonDirectRelayHost(rawHost)) {
 			return {
 				...baseResult,
 				rawHost,
@@ -462,7 +463,12 @@ async function fetchRecentReportedFallbackDomains() {
 		)
 		if (!res) return []
 		return (res.rows || [])
-			.filter((row) => row.host && !isAlwaysProxyHost(row.host, row.platform))
+			.filter(
+				(row) =>
+					row.host &&
+					!isAlwaysProxyHost(row.host, row.platform) &&
+					!isNonDirectRelayHost(row.host)
+			)
 			.filter((row) => {
 				if (!isDirectDomain(row.host)) return true
 				if (!needsConfigAlertForWhitelistedHost(row.reason)) return false
@@ -729,7 +735,7 @@ async function reportProxyFallbackDomain({
 	if (!isAllowedMediaHost(resolvedHost)) {
 		return { accepted: false, skipped: true, reason: 'host_not_allowed' }
 	}
-	if (isAlwaysProxyHost(resolvedHost, platform)) {
+	if (isAlwaysProxyHost(resolvedHost, platform) || isNonDirectRelayHost(resolvedHost)) {
 		return { accepted: false, skipped: true, reason: 'always_proxy_platform' }
 	}
 
