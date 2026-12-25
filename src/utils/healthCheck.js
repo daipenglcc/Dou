@@ -263,7 +263,7 @@ async function parseViaProductionOrLocal(item, processor) {
 
 	const resp = await axios.post(
 		LOCAL_PARSE_URL,
-		{ shareText: item.url, direct: 1, nocache: 1 },
+		{ shareText: item.url, direct: 1, nocache: 1, skipStats: 1 },
 		{
 			headers: { 'Content-Type': 'application/json' },
 			timeout: 20000,

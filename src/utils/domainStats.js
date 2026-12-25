@@ -13,6 +13,21 @@ function getBeijingTimestamp() {
 	return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 19).replace('T', ' ')
 }
 
+function getBeijingDateKeyFromStr(tsStr) {
+	if (!tsStr) return ''
+	const m = String(tsStr).match(/^(\d{4}-\d{2}-\d{2})/)
+	return m ? m[1] : ''
+}
+
+function calcIdleDays(lastSeenAt, todayDateKey) {
+	const seenDateKey = getBeijingDateKeyFromStr(lastSeenAt)
+	if (!seenDateKey || !todayDateKey) return null
+	const seenMs = Date.parse(`${seenDateKey}T00:00:00Z`)
+	const todayMs = Date.parse(`${todayDateKey}T00:00:00Z`)
+	if (!Number.isFinite(seenMs) || !Number.isFinite(todayMs)) return null
+	return Math.max(0, Math.floor((todayMs - seenMs) / (24 * 3600 * 1000)))
+}
+
 function getRootSuffix(host) {
 	const parts = String(host || '')
 		.toLowerCase()
@@ -29,47 +44,47 @@ function getHostPattern(host) {
 	if (/^v\d+-[a-z0-9-]+-default\.365yg\.com$/.test(h)) return 'v{N}-{区域}-default.365yg.com'
 	if (/^v\d+-v\d+-default.*\.douyinvod\.com$/.test(h)) return 'v{N}-v2-default-*.douyinvod.com'
 	if (/^v\d+-dy-o.*\.zjcdn\.com$/.test(h)) return 'v{N}-dy-o*.zjcdn.com'
+	if (/^v\d+-x\.toutiaovod\.com$/.test(h)) return 'v{N}-x.toutiaovod.com'
+	if (/^v\d+-[a-z0-9-]+\.toutiaovod\.com$/.test(h)) return 'v{N}-{节点}.toutiaovod.com'
+	if (/^v\d+\.toutiaovod\.com$/.test(h)) return 'v{N}.toutiaovod.com'
 	if (/^p\d+-pc-sign\.douyinpic\.com$/.test(h)) return 'p{N}-pc-sign.douyinpic.com'
 	if (/^p\d+-sign\.douyinpic\.com$/.test(h)) return 'p{N}-sign.douyinpic.com'
 	if (/^p\d+-[a-z0-9-]+-sign\.douyinpic\.com$/.test(h)) return 'p{N}-{节点}-sign.douyinpic.com'
 	if (/^sns-video-[a-z0-9]+\.xhscdn\.com$/.test(h)) return 'sns-video-{节点}.xhscdn.com'
 	if (/^sns-(?:img|webpic)-[a-z0-9]+\.xhscdn\.com$/.test(h))
 		return 'sns-img/webpic-{节点}.xhscdn.com'
+	if (/^sns-v\d+\.rednotecdn\.com$/.test(h)) return 'sns-v{N}.rednotecdn.com'
 	if (/^p\d+\.a\.yximgs\.com$/.test(h)) return 'p{N}.a.yximgs.com'
 	if (/^[a-z]+mov\d*\.a\.kwimgs\.com$/.test(h)) return '{节点}mov2.a.kwimgs.com'
 	return `*.${getRootSuffix(h)}`
 }
 
 /**
- * 异步记录一次解析产出的全部真实媒体 CDN 域名（同一次解析同一域名去重只记 1 次）
+ * 异步记录一次真实解析产出的主下载媒体 CDN 域名（同一次解析同一域名去重只记 1 次）
+ * - 仅统计 url_list 主下载资源（不混入视频封面 cover，避免封面图域名稀释主榜与误报未收录）
+ * - 自动排除 B 站等必然走代理的平台/域名（不占用微信 200 个直连白名单配额）
  */
 function recordParsedDomainsAsync(videoInfo) {
 	if (!videoInfo || !videoInfo.project) return
 	const platform = videoInfo.platform || 'unknown'
-	const projectType = videoInfo.project.type || 'unknown'
-	const urlItems = []
+	if (String(platform).toLowerCase() === 'bilibili') return
 
-	if (Array.isArray(videoInfo.project.url_list)) {
-		for (const u of videoInfo.project.url_list) {
-			if (u) urlItems.push({ url: u, mediaType: projectType })
-		}
-	}
-	if (videoInfo.project.cover) {
-		urlItems.push({ url: videoInfo.project.cover, mediaType: 'image' })
-	}
+	const projectType = videoInfo.project.type || 'unknown'
+	const urlList = Array.isArray(videoInfo.project.url_list) ? videoInfo.project.url_list : []
 
 	const hostMap = new Map()
-	for (const item of urlItems) {
-		const raw = String(item.url).trim()
+	for (const u of urlList) {
+		const raw = String(u || '').trim()
 		if (!raw || raw.includes('/api/proxyFile?url=')) continue
 		const host = extractHostname(raw)
 		if (!host || host === 'douyin.vues.cn' || host === 'download.vues.cn') continue
+		if (isAlwaysProxyHost(host, platform)) continue
 		if (!hostMap.has(host)) {
 			hostMap.set(host, {
 				host,
 				platform: platform !== 'unknown' ? platform : inferPlatformFromHost(host),
 				mediaType:
-					item.mediaType !== 'unknown' ? item.mediaType : inferMediaTypeFromUrl(host, raw)
+					projectType !== 'unknown' ? projectType : inferMediaTypeFromUrl(host, raw)
 			})
 		}
 	}
@@ -99,11 +114,11 @@ function recordParsedDomainsAsync(videoInfo) {
 }
 
 /**
- * 异步累加代理降级次数（供 healthCheck.reportProxyFallbackDomain 调用）
+ * 异步累加代理降级次数（供 healthCheck.reportProxyFallbackDomain 底层审计记录，不参与碰撞频次排名）
  */
 function recordFallbackDomainHitAsync({ host, platform = 'unknown', mediaType = 'unknown' }) {
 	const resolvedHost = extractHostname(host)
-	if (!resolvedHost) return
+	if (!resolvedHost || isAlwaysProxyHost(resolvedHost, platform)) return
 	const nowStr = getBeijingTimestamp()
 	const resolvedPlatform =
 		platform && platform !== 'unknown' ? platform : inferPlatformFromHost(resolvedHost)
@@ -128,63 +143,39 @@ function recordFallbackDomainHitAsync({ host, platform = 'unknown', mediaType = 
 }
 
 /**
- * 聚合全部白名单域名 + 真实命中/降级统计 + 后缀与前缀规律
+ * 聚合全部直连白名单域名 + 真实解析碰撞次数、全站/平台内碰撞占比、闲置天数与命名规律
+ * 纯聚焦「可配置白名单的碰撞频率与空置分析」，排除 B 站必走代理域名且不混入历史降级计数
  */
 async function getDomainStatsReport() {
-	const [hitRes, fbRes] = await Promise.all([
-		dbQuery(`
-			SELECT host, platform, media_type, hit_count, fallback_count, first_seen_at, last_seen_at
-			FROM domain_hit_stats
-		`),
-		dbQuery(`
-			SELECT host, platform, media_type, hit_count, updated_at
-			FROM proxy_fallback_domains
-		`)
-	])
+	const hitRes = await dbQuery(`
+		SELECT host, platform, media_type, hit_count, first_seen_at, last_seen_at
+		FROM domain_hit_stats
+	`)
 
 	const statsByHost = new Map()
 
 	for (const row of hitRes?.rows || []) {
 		const host = extractHostname(row.host)
 		if (!host) continue
+		const platform = row.platform || inferPlatformFromHost(host)
+		if (isAlwaysProxyHost(host, platform)) continue
+
+		const hitCount = Number(row.hit_count) || 0
+		const inWhitelist = isDirectDomain(host)
+		// 非白名单域名只有产生过真实解析碰撞才纳入「未收录待评估」列表（忽略仅因历史降级产生的 0 碰撞记录）
+		if (!inWhitelist && hitCount === 0) continue
+
 		statsByHost.set(host, {
 			host,
-			platform: row.platform || inferPlatformFromHost(host),
+			platform,
 			media_type: row.media_type || inferMediaTypeFromUrl(host, ''),
-			hit_count: Number(row.hit_count) || 0,
-			fallback_count: Number(row.fallback_count) || 0,
-			first_seen_at: row.first_seen_at || '',
-			last_seen_at: row.last_seen_at || ''
+			hit_count: hitCount,
+			first_seen_at: hitCount > 0 ? row.first_seen_at || '' : '',
+			last_seen_at: hitCount > 0 ? row.last_seen_at || '' : ''
 		})
 	}
 
-	// 将历史 proxy_fallback_domains 中的计数合并进来，确保升级后立刻能看到历史降级碰撞
-	for (const row of fbRes?.rows || []) {
-		const host = extractHostname(row.host)
-		if (!host) continue
-		const existing = statsByHost.get(host)
-		const histFbCount = Number(row.hit_count) || 0
-		if (existing) {
-			existing.fallback_count = Math.max(existing.fallback_count, histFbCount)
-			if (!existing.last_seen_at && row.updated_at) {
-				existing.last_seen_at = String(row.updated_at).replace('T', ' ').slice(0, 19)
-			}
-		} else {
-			statsByHost.set(host, {
-				host,
-				platform: row.platform || inferPlatformFromHost(host),
-				media_type: row.media_type || inferMediaTypeFromUrl(host, ''),
-				hit_count: 0,
-				fallback_count: histFbCount,
-				first_seen_at: '',
-				last_seen_at: row.updated_at
-					? String(row.updated_at).replace('T', ' ').slice(0, 19)
-					: ''
-			})
-		}
-	}
-
-	// 确保当前白名单中全部域名都出现在报表中（0 次命中的标记为 unused）
+	// 确保当前白名单中全部域名都出现在报表中（0 次碰撞的标记为 unused）
 	for (const wlHost of DIRECT_DOMAINS) {
 		const host = extractHostname(wlHost)
 		if (!host || statsByHost.has(host)) continue
@@ -193,7 +184,6 @@ async function getDomainStatsReport() {
 			platform: inferPlatformFromHost(host),
 			media_type: inferMediaTypeFromUrl(host, ''),
 			hit_count: 0,
-			fallback_count: 0,
 			first_seen_at: '',
 			last_seen_at: ''
 		})
@@ -201,18 +191,26 @@ async function getDomainStatsReport() {
 
 	const rawList = Array.from(statsByHost.values())
 	const totalHits = rawList.reduce((acc, item) => acc + item.hit_count, 0)
-	const totalFallbacks = rawList.reduce((acc, item) => acc + item.fallback_count, 0)
+
+	// 先统计各平台总碰撞次数，用于计算「平台内碰撞占比」
+	const platformHitTotals = new Map()
+	for (const item of rawList) {
+		const pKey = item.platform || 'unknown'
+		platformHitTotals.set(pKey, (platformHitTotals.get(pKey) || 0) + item.hit_count)
+	}
+
+	const generatedAt = getBeijingTimestamp()
+	const todayDateKey = getBeijingDateKeyFromStr(generatedAt)
 
 	const domains = rawList
 		.map((item) => {
 			const inWhitelist = isDirectDomain(item.host)
-			const alwaysProxy = isAlwaysProxyHost(item.host, item.platform)
-			const totalActivity = item.hit_count + item.fallback_count
 			const meta = getPlatformMeta(item.platform)
+			const platformTotalHits = platformHitTotals.get(item.platform || 'unknown') || 0
 			let status = 'unused'
-			if (!inWhitelist && !alwaysProxy) {
+			if (!inWhitelist) {
 				status = 'unlisted'
-			} else if (totalActivity > 0) {
+			} else if (item.hit_count > 0) {
 				status = 'active'
 			}
 			return {
@@ -221,23 +219,26 @@ async function getDomainStatsReport() {
 				suffix: getRootSuffix(item.host),
 				pattern: getHostPattern(item.host),
 				in_whitelist: inWhitelist,
-				always_proxy: alwaysProxy,
-				total_activity: totalActivity,
 				hit_ratio:
 					totalHits > 0 ? Number(((item.hit_count / totalHits) * 100).toFixed(1)) : 0,
+				platform_hit_ratio:
+					platformTotalHits > 0
+						? Number(((item.hit_count / platformTotalHits) * 100).toFixed(1))
+						: 0,
+				idle_days:
+					item.hit_count > 0 ? calcIdleDays(item.last_seen_at, todayDateKey) : null,
 				status
 			}
 		})
 		.sort((a, b) => {
-			if (b.total_activity !== a.total_activity) return b.total_activity - a.total_activity
+			if (b.hit_count !== a.hit_count) return b.hit_count - a.hit_count
 			if (a.status === 'unlisted' && b.status !== 'unlisted') return -1
 			if (b.status === 'unlisted' && a.status !== 'unlisted') return 1
 			return a.host.localeCompare(b.host)
 		})
 
-	// 按平台聚合
+	// 按平台聚合 + 按命名规律聚合
 	const platformMap = new Map()
-	// 按规律前缀聚合
 	const patternMap = new Map()
 
 	for (const d of domains) {
@@ -251,16 +252,18 @@ async function getDomainStatsReport() {
 				unused_count: 0,
 				unlisted_count: 0,
 				hit_count: 0,
-				fallback_count: 0
+				whitelist_hit_count: 0
 			})
 		}
 		const pStat = platformMap.get(pKey)
-		if (d.in_whitelist) pStat.whitelist_count += 1
+		if (d.in_whitelist) {
+			pStat.whitelist_count += 1
+			pStat.whitelist_hit_count += d.hit_count
+		}
 		if (d.status === 'active') pStat.active_count += 1
 		if (d.status === 'unused') pStat.unused_count += 1
 		if (d.status === 'unlisted') pStat.unlisted_count += 1
 		pStat.hit_count += d.hit_count
-		pStat.fallback_count += d.fallback_count
 
 		if (!patternMap.has(d.pattern)) {
 			patternMap.set(d.pattern, {
@@ -270,8 +273,7 @@ async function getDomainStatsReport() {
 				active_domain_count: 0,
 				unused_domain_count: 0,
 				unlisted_domain_count: 0,
-				hit_count: 0,
-				fallback_count: 0
+				hit_count: 0
 			})
 		}
 		const pat = patternMap.get(d.pattern)
@@ -280,26 +282,35 @@ async function getDomainStatsReport() {
 		if (d.status === 'unused') pat.unused_domain_count += 1
 		if (d.status === 'unlisted') pat.unlisted_domain_count += 1
 		pat.hit_count += d.hit_count
-		pat.fallback_count += d.fallback_count
 	}
 
-	const platforms = Array.from(platformMap.values()).sort(
-		(a, b) => b.hit_count + b.fallback_count - (a.hit_count + a.fallback_count)
-	)
-	const patterns = Array.from(patternMap.values()).sort(
-		(a, b) =>
-			b.hit_count + b.fallback_count - (a.hit_count + a.fallback_count) ||
-			b.domain_count - a.domain_count
-	)
+	const platforms = Array.from(platformMap.values())
+		.map((p) => ({
+			...p,
+			hit_ratio: totalHits > 0 ? Number(((p.hit_count / totalHits) * 100).toFixed(1)) : 0,
+			coverage_rate:
+				p.hit_count > 0
+					? Number(((p.whitelist_hit_count / p.hit_count) * 100).toFixed(1))
+					: 100
+		}))
+		.sort((a, b) => b.hit_count - a.hit_count || b.whitelist_count - a.whitelist_count)
+
+	const patterns = Array.from(patternMap.values())
+		.map((pat) => ({
+			...pat,
+			hit_ratio: totalHits > 0 ? Number(((pat.hit_count / totalHits) * 100).toFixed(1)) : 0
+		}))
+		.sort((a, b) => b.hit_count - a.hit_count || b.domain_count - a.domain_count)
 
 	const whitelistTotal = DIRECT_DOMAINS.length
-	const activeWhitelistCount = domains.filter(
-		(d) => d.in_whitelist && d.total_activity > 0
-	).length
-	const unusedWhitelistCount = domains.filter(
-		(d) => d.in_whitelist && d.total_activity === 0
-	).length
+	const activeWhitelistCount = domains.filter((d) => d.status === 'active').length
+	const unusedWhitelistCount = domains.filter((d) => d.status === 'unused').length
 	const unlistedCount = domains.filter((d) => d.status === 'unlisted').length
+	const whitelistHits = domains
+		.filter((d) => d.in_whitelist)
+		.reduce((acc, d) => acc + d.hit_count, 0)
+	const whitelistCoverageRate =
+		totalHits > 0 ? Number(((whitelistHits / totalHits) * 100).toFixed(1)) : 100
 
 	return {
 		summary: {
@@ -309,8 +320,9 @@ async function getDomainStatsReport() {
 			unused_whitelist_count: unusedWhitelistCount,
 			unlisted_count: unlistedCount,
 			total_hits: totalHits,
-			total_fallbacks: totalFallbacks,
-			generated_at: getBeijingTimestamp()
+			whitelist_hits: whitelistHits,
+			whitelist_coverage_rate: whitelistCoverageRate,
+			generated_at: generatedAt
 		},
 		platforms,
 		patterns,

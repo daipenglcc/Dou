@@ -271,6 +271,8 @@ router.post('/parse', async (ctx) => {
 	const inputText = shareLink || shareText
 	const isDirectMode = String(ctx.request.body.direct) === '1' || String(ctx.query.direct) === '1'
 	const noCache = String(ctx.request.body.nocache) === '1' || String(ctx.query.nocache) === '1'
+	const skipStats =
+		String(ctx.request.body.skipStats) === '1' || String(ctx.query.skipStats) === '1'
 	const cacheKey = buildParseCacheKey(inputText, isDirectMode)
 
 	if (!noCache && cacheKey) {
@@ -288,7 +290,9 @@ router.post('/parse', async (ctx) => {
 				url: inputText,
 				title: cached.data?.project?.title || cached.data?.project?.desc
 			})
-			recordParsedDomainsAsync(cached.data)
+			if (!skipStats) {
+				recordParsedDomainsAsync(cached.data)
+			}
 			ctx.set('X-Cache', 'HIT')
 			ctx.body = cached
 			return
@@ -328,7 +332,9 @@ router.post('/parse', async (ctx) => {
 			url: inputText,
 			title: videoInfo.project?.title || videoInfo.project?.desc
 		})
-		recordParsedDomainsAsync(videoInfo)
+		if (!skipStats) {
+			recordParsedDomainsAsync(videoInfo)
+		}
 
 		const payload = {
 			success: true,
