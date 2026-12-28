@@ -125,7 +125,14 @@ textarea:focus-visible {
 	flex: 1;
 }
 
+.header-brand {
+	display: block;
+	text-decoration: none;
+	color: inherit;
+}
+
 .header-title {
+	display: block;
 	font-size: 20px;
 	font-weight: 800;
 	letter-spacing: -0.5px;
@@ -134,6 +141,7 @@ textarea:focus-visible {
 }
 
 .header-subtitle {
+	display: block;
 	font-size: 11px;
 	font-weight: 500;
 	color: var(--primary);
@@ -415,12 +423,38 @@ textarea:focus-visible {
 	display: flex;
 	align-items: center;
 	gap: 8px;
+	text-decoration: none;
+	color: inherit;
+	border-radius: 8px;
+	padding: 2px 4px;
+	margin-left: -4px;
+	transition: color 0.15s, background 0.15s;
+}
+
+.example-platform:hover {
+	background: rgba(112, 42, 225, 0.05);
+}
+
+.example-platform:hover .example-platform-name,
+.example-platform-active .example-platform-name {
+	color: var(--primary);
 }
 
 .example-platform-name {
 	font-size: 14px;
 	font-weight: 600;
 	color: var(--on-surface);
+	transition: color 0.15s;
+}
+
+.example-current-tag {
+	font-size: 10px;
+	font-weight: 600;
+	color: var(--primary);
+	background: rgba(112, 42, 225, 0.1);
+	padding: 1px 6px;
+	border-radius: 9999px;
+	line-height: 1.5;
 }
 
 .example-actions {
@@ -1331,7 +1365,7 @@ dialog.native-lightbox::backdrop {
 	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
 }
 
-/* ── 极简页脚（纯 SSR 直出，仅首页展示） ── */
+/* ── 极简页脚（纯 SSR 直出，仅首页与平台落地页展示） ── */
 .site-footer {
 	max-width: 600px;
 	width: 100%;
@@ -1339,6 +1373,34 @@ dialog.native-lightbox::backdrop {
 	padding: 16px 24px 32px;
 	text-align: center;
 	border-top: 1px solid rgba(112, 42, 225, 0.08);
+}
+
+.footer-nav {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 6px 12px;
+	margin-bottom: 12px;
+}
+
+.footer-nav-link {
+	font-size: 12px;
+	color: var(--on-surface-variant);
+	text-decoration: none;
+	padding: 2px 6px;
+	border-radius: 8px;
+	transition: color 0.15s, background 0.15s;
+}
+
+.footer-nav-link:hover {
+	color: var(--primary);
+	background: rgba(112, 42, 225, 0.06);
+}
+
+.footer-nav-link.is-active {
+	color: var(--primary);
+	font-weight: 600;
+	background: rgba(112, 42, 225, 0.08);
 }
 
 .site-footer-title {
@@ -1363,6 +1425,9 @@ dialog.native-lightbox::backdrop {
 @media (max-width: 400px) {
 	.main {
 		padding: 14px 16px 16px;
+	}
+	.section-title-text {
+		font-size: 18px;
 	}
 	.site-footer {
 		padding: 14px 16px 26px;

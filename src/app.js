@@ -14,10 +14,18 @@ const { runHealthCheckAndNotify } = require('./utils/healthCheck')
 const { backupDatabaseAndEmail } = require('./utils/dbBackup')
 const { getMpConfig } = require('./utils/mpConfig')
 const { EXAMPLE_LINKS } = require('./utils/examples')
+const {
+	PLATFORM_SEO_LIST,
+	SEO_NAV_LINKS,
+	SITEMAP_URLS,
+	getSeoPage,
+	buildJsonLd,
+	getSiteVerificationMeta
+} = require('./utils/seoConfig')
 
-const ASSET_VERSION = '20261228v3'
+const ASSET_VERSION = '20261228v4'
 
-function groupExamplesForView(list, platforms = []) {
+function groupExamplesForView(list, platforms = [], focusPlatform = null) {
 	const iconMap = {}
 	;(platforms || []).forEach((p) => {
 		if (p && p.key && p.icon) iconMap[p.key] = p.icon
@@ -29,6 +37,8 @@ function groupExamplesForView(list, platforms = []) {
 			map[item.platform] = {
 				platform: item.platform,
 				platformName: item.platformName || item.platform,
+				path: `/${item.platform}`,
+				isCurrent: Boolean(focusPlatform && item.platform === focusPlatform),
 				icon: iconMap[item.platform] || `/images/app/${item.platform}.svg`,
 				items: []
 			}
@@ -41,6 +51,9 @@ function groupExamplesForView(list, platforms = []) {
 			text: item.text
 		})
 	})
+	if (focusPlatform) {
+		groups.sort((a, b) => Number(b.isCurrent) - Number(a.isCurrent))
+	}
 	return groups
 }
 
@@ -51,7 +64,13 @@ const router = new Router()
 initDB().catch((e) => console.error('[DB Init Warning]', e.message))
 
 app.use(views(path.join(__dirname, 'views'), { extension: 'ejs' }))
-app.use(serve(path.join(__dirname, '../public')))
+app.use(async (ctx, next) => {
+	await next()
+	if (ctx.status === 200 && /^\/(?:css|js|images)\//.test(ctx.path) && ctx.query.v) {
+		ctx.set('Cache-Control', 'public, max-age=31536000, immutable')
+	}
+})
+app.use(serve(path.join(__dirname, '../public'), { maxage: 7 * 24 * 60 * 60 * 1000 }))
 app.use(bodyParser())
 
 function getCanonicalOrigin(ctx) {
@@ -62,25 +81,52 @@ function getCanonicalOrigin(ctx) {
 	return ctx.origin || 'https://douyin.vues.cn'
 }
 
-router.get('/', async (ctx) => {
+async function renderLandingPage(ctx, platformKey = null) {
+	const seo = getSeoPage(platformKey)
+	if (!seo) {
+		ctx.status = 404
+		return
+	}
+	if (seo.path !== '/' && ctx.path.endsWith('/')) {
+		ctx.status = 301
+		ctx.redirect(seo.path + (ctx.querystring ? `?${ctx.querystring}` : ''))
+		return
+	}
 	const mpConfig = getMpConfig()
-	const exampleGroups = groupExamplesForView(EXAMPLE_LINKS, mpConfig.platforms)
-	const webTutorialSteps = (mpConfig.tutorialSteps || []).map((step) =>
-		String(step)
-			.replace(/小程序/g, '网页')
-			.replace(/相册/g, '本地')
-	)
-	const initialStateJson = JSON.stringify({ mpConfig, exampleGroups }).replace(/</g, '\\u003c')
+	const siteOrigin = getCanonicalOrigin(ctx)
+	const exampleGroups = groupExamplesForView(EXAMPLE_LINKS, mpConfig.platforms, seo.platformKey)
+	const initialStateJson = JSON.stringify({
+		mpConfig: {
+			platforms: (mpConfig.platforms || []).map((p) => ({
+				key: p.key,
+				name: p.name,
+				icon: p.icon
+			})),
+			dialogTitle: mpConfig.dialogTitle,
+			dialogSections: mpConfig.dialogSections
+		}
+	}).replace(/</g, '\\u003c')
+
+	ctx.set('Vary', 'Accept-Encoding')
 	await ctx.render('index/index', {
-		title: '天天下载 - 免费抖音小红书快手B站今日头条无水印视频解析下载工具',
-		siteOrigin: getCanonicalOrigin(ctx),
+		seo,
+		canonicalUrl: `${siteOrigin}${seo.path}`,
+		siteOrigin,
 		shareImageUrl: mpConfig.share.imageUrl,
+		jsonLdJson: buildJsonLd(seo, siteOrigin),
+		verification: getSiteVerificationMeta(),
+		seoNavLinks: SEO_NAV_LINKS,
 		mpConfig,
 		exampleGroups,
-		webTutorialSteps,
 		initialStateJson,
 		assetVersion: ASSET_VERSION
 	})
+}
+
+router.get('/', (ctx) => renderLandingPage(ctx, null))
+
+PLATFORM_SEO_LIST.forEach((item) => {
+	router.get(item.path, (ctx) => renderLandingPage(ctx, item.key))
 })
 
 router.get('/domain-stats', async (ctx) => {
@@ -93,6 +139,7 @@ router.get('/domain-stats', async (ctx) => {
 router.get('/robots.txt', (ctx) => {
 	const siteOrigin = getCanonicalOrigin(ctx)
 	ctx.type = 'text/plain; charset=utf-8'
+	ctx.set('Cache-Control', 'public, max-age=86400')
 	ctx.body = `User-agent: *
 Allow: /
 Disallow: /api/
@@ -102,16 +149,19 @@ Sitemap: ${siteOrigin}/sitemap.xml`
 
 router.get('/sitemap.xml', (ctx) => {
 	const siteOrigin = getCanonicalOrigin(ctx)
-	const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)
 	ctx.type = 'application/xml; charset=utf-8'
+	ctx.set('Cache-Control', 'public, max-age=3600')
+	const urlNodes = SITEMAP_URLS.map(
+		(u) => `  <url>
+    <loc>${siteOrigin}${u.path}</loc>
+    <lastmod>${u.lastmod}</lastmod>
+    <changefreq>${u.changefreq}</changefreq>
+    <priority>${u.priority}</priority>
+  </url>`
+	).join('\n')
 	ctx.body = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url>
-    <loc>${siteOrigin}/</loc>
-    <lastmod>${today}</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>1.0</priority>
-  </url>
+${urlNodes}
 </urlset>`
 })
 
