@@ -163,7 +163,7 @@ textarea:focus-visible {
 	border-radius: 10px;
 	font-size: 14px;
 	font-weight: 600;
-	line-height: 1.2;
+	line-height: 1;
 	color: var(--primary);
 }
 
@@ -226,21 +226,23 @@ textarea:focus-visible {
 .section-title-text {
 	font-size: 20px;
 	font-weight: 700;
-	line-height: 1.2;
+	line-height: 1;
 	color: var(--on-surface);
 }
 
 .btn-history {
 	display: inline-flex;
 	align-items: center;
+	justify-content: center;
 	gap: 5px;
+	height: 28px;
 	background: rgba(112, 42, 225, 0.08);
 	color: var(--primary);
-	padding: 6px 12px;
+	padding: 0 12px;
 	border-radius: 20px;
 	font-size: 13px;
 	font-weight: 600;
-	line-height: 1.2;
+	line-height: 1;
 	transition: background 0.15s;
 }
 
@@ -318,11 +320,13 @@ textarea:focus-visible {
 .btn-clear {
 	display: inline-flex;
 	align-items: center;
+	justify-content: center;
 	gap: 4px;
+	height: 30px;
 	font-size: 13px;
 	font-weight: 600;
-	line-height: 1.2;
-	padding: 6px 12px;
+	line-height: 1;
+	padding: 0 12px;
 	border-radius: 16px;
 	transition: opacity 0.15s, background 0.15s;
 }
@@ -358,7 +362,7 @@ textarea:focus-visible {
 	gap: 8px;
 	font-size: 16px;
 	font-weight: 700;
-	line-height: 1.2;
+	line-height: 1;
 	box-shadow: 0 8px 24px rgba(112, 42, 225, 0.25);
 	user-select: none;
 	transition: transform 0.2s, box-shadow 0.2s, opacity 0.2s;
@@ -412,7 +416,7 @@ textarea:focus-visible {
 .example-card-title {
 	font-size: 14px;
 	font-weight: 700;
-	line-height: 1.2;
+	line-height: 1;
 	color: var(--on-surface);
 }
 
@@ -464,7 +468,7 @@ textarea:focus-visible {
 .example-platform-name {
 	font-size: 14px;
 	font-weight: 600;
-	line-height: 1.2;
+	line-height: 1;
 	color: var(--on-surface);
 	transition: color 0.15s;
 }
@@ -478,12 +482,14 @@ textarea:focus-visible {
 .btn-example {
 	display: inline-flex;
 	align-items: center;
+	justify-content: center;
 	gap: 4px;
-	padding: 5px 12px;
+	height: 26px;
+	padding: 0 12px;
 	border-radius: 9999px;
 	font-size: 12px;
 	font-weight: 600;
-	line-height: 1.2;
+	line-height: 1;
 	transition: transform 0.15s, opacity 0.15s;
 }
 
@@ -583,7 +589,7 @@ textarea:focus-visible {
 .tutorial-title {
 	font-size: 20px;
 	font-weight: 700;
-	line-height: 1.2;
+	line-height: 1;
 	color: var(--on-surface);
 	letter-spacing: -0.25px;
 }
@@ -646,7 +652,7 @@ textarea:focus-visible {
 .faq-title {
 	font-size: 20px;
 	font-weight: 700;
-	line-height: 1.2;
+	line-height: 1;
 	color: var(--on-surface);
 	letter-spacing: -0.25px;
 }
@@ -842,14 +848,16 @@ textarea:focus-visible {
 .btn-copy {
 	background: rgba(112, 42, 225, 0.08);
 	color: var(--primary);
-	padding: 6px 12px;
+	height: 28px;
+	padding: 0 12px;
 	border-radius: 16px;
 	font-size: 12px;
 	font-weight: 700;
-	line-height: 1.2;
+	line-height: 1;
 	flex-shrink: 0;
 	display: inline-flex;
 	align-items: center;
+	justify-content: center;
 	gap: 4px;
 }
 
@@ -898,13 +906,13 @@ textarea:focus-visible {
 	display: flex;
 	align-items: center;
 	gap: 3px;
-	line-height: 1.2;
+	line-height: 1;
 	color: #9b6ddb;
 }
 
 .stat-name {
 	font-size: 11px;
-	line-height: 1.2;
+	line-height: 1;
 	color: var(--on-surface-variant);
 }
 
@@ -931,13 +939,14 @@ textarea:focus-visible {
 .section-title {
 	font-size: 16px;
 	font-weight: 700;
-	line-height: 1.2;
+	line-height: 1;
 	color: var(--on-surface);
 }
 
 .platform-source {
 	display: inline-flex;
 	align-items: center;
+	justify-content: center;
 	gap: 5px;
 	height: 26px;
 	padding: 0 9px;
@@ -949,8 +958,13 @@ textarea:focus-visible {
 .platform-source-text {
 	font-size: 11px;
 	font-weight: 500;
-	line-height: 1.2;
+	line-height: 1;
 	color: var(--on-surface-variant);
+}
+
+.platform-source .platform-logo-sm {
+	width: 14px;
+	height: 14px;
 }
 
 /* 保存封面胶囊按钮 (1:1 DouMP) */
@@ -966,7 +980,7 @@ textarea:focus-visible {
 	color: var(--primary);
 	font-size: 12px;
 	font-weight: 600;
-	line-height: 1.2;
+	line-height: 1;
 	transition: background 0.15s;
 }
 
@@ -1009,11 +1023,13 @@ textarea:focus-visible {
 .stats-number {
 	font-size: 18px;
 	font-weight: 800;
+	line-height: 1;
 	color: var(--primary);
 }
 
 .stats-label {
 	font-size: 13px;
+	line-height: 1;
 	color: var(--on-surface-variant);
 }
 
@@ -1023,8 +1039,13 @@ textarea:focus-visible {
 	gap: 4px;
 	font-size: 13px;
 	font-weight: 600;
-	line-height: 1.2;
+	line-height: 1;
 	color: var(--primary);
+}
+
+.btn-select-all .lucide-md {
+	width: 16px;
+	height: 16px;
 }
 
 .image-grid {
@@ -1133,7 +1154,7 @@ textarea:focus-visible {
 	align-items: center;
 	justify-content: center;
 	gap: 6px;
-	line-height: 1.2;
+	line-height: 1;
 }
 
 /* ── 历史记录页 (pages/records/records 1:1 DouMP) ── */
@@ -1148,7 +1169,7 @@ textarea:focus-visible {
 	color: var(--primary);
 	font-size: 12px;
 	font-weight: 600;
-	line-height: 1.2;
+	line-height: 1;
 	user-select: none;
 	pointer-events: none;
 }
@@ -1233,17 +1254,20 @@ textarea:focus-visible {
 .platform-name {
 	font-size: 13px;
 	font-weight: 600;
+	line-height: 1;
 	color: var(--on-surface);
 }
 
 .record-mine-tag {
 	display: inline-flex;
 	align-items: center;
-	padding: 2px 7px;
+	justify-content: center;
+	height: 18px;
+	padding: 0 7px;
 	border-radius: 9999px;
 	font-size: 10px;
 	font-weight: 700;
-	line-height: 1.4;
+	line-height: 1;
 	white-space: nowrap;
 	background: rgba(245, 158, 11, 0.14);
 	color: #b45309;
@@ -1252,13 +1276,21 @@ textarea:focus-visible {
 .media-type {
 	display: inline-flex;
 	align-items: center;
+	justify-content: center;
 	gap: 4px;
-	padding: 3px 9px;
+	height: 22px;
+	padding: 0 9px;
 	background: rgba(112, 42, 225, 0.08);
 	color: var(--primary);
-	border-radius: 12px;
+	border-radius: 9999px;
 	font-size: 11px;
 	font-weight: 600;
+	line-height: 1;
+}
+
+.media-type .lucide-sm {
+	width: 12px;
+	height: 12px;
 }
 
 .record-title {
@@ -1290,6 +1322,7 @@ textarea:focus-visible {
 
 .record-time {
 	font-size: 11px;
+	line-height: 1;
 	color: var(--on-surface-variant);
 	white-space: nowrap;
 }
@@ -1297,11 +1330,13 @@ textarea:focus-visible {
 .record-source-tag {
 	display: inline-flex;
 	align-items: center;
-	padding: 2px 7px;
+	justify-content: center;
+	height: 18px;
+	padding: 0 7px;
 	border-radius: 9999px;
 	font-size: 10px;
 	font-weight: 600;
-	line-height: 1.4;
+	line-height: 1;
 	white-space: nowrap;
 	background: rgba(89, 92, 94, 0.08);
 	color: var(--on-surface-variant);
@@ -1318,12 +1353,17 @@ textarea:focus-visible {
 }
 
 .btn-reparse {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	height: 24px;
 	font-size: 12px;
 	font-weight: 600;
+	line-height: 1;
 	color: var(--primary);
-	padding: 4px 12px;
+	padding: 0 12px;
 	background: rgba(112, 42, 225, 0.07);
-	border-radius: 16px;
+	border-radius: 9999px;
 }
 
 .empty-state {
@@ -1362,10 +1402,12 @@ textarea:focus-visible {
 	color: var(--primary);
 	font-size: 12px;
 	font-weight: 500;
+	line-height: 1;
 }
 
 .load-more-hint {
 	font-size: 12px;
+	line-height: 1;
 	color: #9aa0a6;
 	padding: 4px 12px;
 	background: transparent;
@@ -1373,6 +1415,7 @@ textarea:focus-visible {
 
 .load-more-end {
 	font-size: 12px;
+	line-height: 1;
 	color: #a0a4aa;
 }
 
@@ -1382,6 +1425,7 @@ textarea:focus-visible {
 	gap: 5px;
 	font-size: 12px;
 	font-weight: 600;
+	line-height: 1;
 	color: var(--primary);
 	padding: 5px 12px;
 	border-radius: 9999px;
@@ -1407,6 +1451,7 @@ textarea:focus-visible {
 	box-shadow: 0 4px 14px rgba(112, 42, 225, 0.1);
 	font-size: 13px;
 	font-weight: 600;
+	line-height: 1;
 	transition: transform 0.15s, background 0.15s, box-shadow 0.15s;
 }
 

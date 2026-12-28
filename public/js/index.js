@@ -178,7 +178,7 @@
 				Array.isArray(mpConfig.dialogSections) && mpConfig.dialogSections.length > 0
 					? mpConfig.dialogSections
 					: [
-							'支持解析抖音、快手、小红书、B站、今日头条等平台的视频/图文链接，无水印下载。',
+							'支持解析抖音、快手、小红书、哔哩哔哩、今日头条等平台的视频/图文链接，无水印下载。',
 							'本工具永久免费使用，无任何隐藏收费，也不提供付费解锁功能。如遇索要费用的行为，请勿相信。',
 							'我们仅将您粘贴的链接发送至解析服务器获取下载地址，不会收集、存储您的任何个人信息。解析服务器不保留任何请求日志。',
 							'如有问题或建议，请联系 youhuabujianye@gmail.com'
