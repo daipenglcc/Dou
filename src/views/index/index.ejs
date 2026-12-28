@@ -3,8 +3,10 @@
 
 <head>
 	<meta charset="utf-8" />
-	<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
-	<title>天天下载 - 免费抖音小红书快手B站今日头条无水印视频解析下载工具</title>
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<title>
+		<%= title %>
+	</title>
 
 	<!-- SEO 核心 Meta 标签 -->
 	<meta name="description"
@@ -17,8 +19,6 @@
 	<meta name="theme-color" content="#702ae1" />
 	<meta name="referrer" content="no-referrer" />
 	<link rel="canonical" href="<%= siteOrigin %>/" />
-	<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-	<link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
 
 	<!-- Open Graph / 社交媒体与搜索引擎预览 -->
 	<meta property="og:locale" content="zh_CN" />
@@ -35,7 +35,7 @@
 	<meta name="twitter:description" content="免费支持抖音、快手、小红书、B站、今日头条视频与图集无水印提取下载。" />
 	<meta name="twitter:image" content="<%= shareImageUrl %>" />
 
-	<!-- 结构化数据 JSON-LD (WebApplication + FAQPage + HowTo 搜索引擎爬虫强化) -->
+	<!-- 结构化数据 JSON-LD -->
 	<script type="application/ld+json">
 	{
 		"@context": "https://schema.org",
@@ -122,2655 +122,587 @@
 	<link rel="icon" href="/favicon.ico?v=2" type="image/x-icon" />
 	<link rel="shortcut icon" href="/favicon.ico?v=2" type="image/x-icon" />
 	<link rel="apple-touch-icon" href="/favicon.ico?v=2" />
-	<style>
-		/* ── Token 设计规范 (与 DouMP 保持 1:1 一致) ── */
-		:root {
-			--background: #F8F6FA;
-			--on-surface: #2c2f31;
-			--on-surface-variant: #595c5e;
-			--primary: #702ae1;
-			--primary-container: #b28cff;
-			--secondary-container: #d9b8ff;
-			--tertiary-container: #53ddfc;
-			--tertiary: #006576;
-			--outline-variant: #abadaf;
-			--surface-container-highest: #dfe3e6;
-			--white: #ffffff;
-		}
-
-		* {
-			margin: 0;
-			padding: 0;
-			box-sizing: border-box;
-			-webkit-tap-highlight-color: transparent;
-		}
-
-		body {
-			font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
-			background: radial-gradient(ellipse 80% 40% at 50% 0%, rgba(112, 42, 225, 0.08) 0%, transparent 70%),
-				linear-gradient(180deg, #f0ebff 0%, #f8f6fa 40%, #f5f3f8 100%);
-			color: var(--on-surface);
-			min-height: 100vh;
-			line-height: 1.5;
-		}
-
-		[v-cloak] {
-			display: none !important;
-		}
-
-		#app {
-			min-height: 100vh;
-			display: flex;
-			flex-direction: column;
-		}
-
-		/* ── 页面顶级 Container ── */
-		.container {
-			min-height: 100vh;
-			display: flex;
-			flex-direction: column;
-		}
-
-		/* ── 顶部 Header ── */
-		.header {
-			position: fixed;
-			top: 0;
-			left: 0;
-			right: 0;
-			z-index: 100;
-			background: rgba(240, 235, 255, 0.85);
-			backdrop-filter: blur(20px);
-			-webkit-backdrop-filter: blur(20px);
-			border-bottom: 1px solid rgba(112, 42, 225, 0.1);
-			padding: 12px 16px;
-		}
-
-		.header-inner {
-			max-width: 600px;
-			margin: 0 auto;
-			display: flex;
-			align-items: center;
-			justify-content: space-between;
-			position: relative;
-		}
-
-		.header-title-box {
-			text-align: center;
-			flex: 1;
-		}
-
-		.header-title {
-			font-size: 20px;
-			font-weight: 800;
-			letter-spacing: -0.5px;
-			color: var(--on-surface);
-		}
-
-		.header-subtitle {
-			font-size: 11px;
-			font-weight: 500;
-			color: var(--primary);
-			text-align: center;
-			margin-top: 2px;
-			opacity: 0.8;
-		}
-
-		.btn-back-nav {
-			position: absolute;
-			left: 0;
-			display: flex;
-			align-items: center;
-			gap: 4px;
-			font-size: 14px;
-			font-weight: 600;
-			color: var(--primary);
-			cursor: pointer;
-			background: none;
-			border: none;
-		}
-
-		.btn-history-nav {
-			position: absolute;
-			right: 0;
-			display: flex;
-			align-items: center;
-			gap: 4px;
-			background: rgba(112, 42, 225, 0.08);
-			border: 1px solid rgba(112, 42, 225, 0.15);
-			color: var(--primary);
-			padding: 4px 10px;
-			border-radius: 20px;
-			font-size: 12px;
-			font-weight: 600;
-			cursor: pointer;
-		}
-
-		.header-placeholder {
-			height: 72px;
-			width: 100%;
-		}
-
-		/* ── 主内容区 ── */
-		.main {
-			flex: 1;
-			padding: 16px 24px 100px;
-			max-width: 600px;
-			margin: 0 auto;
-			width: 100%;
-		}
-
-		/* ── pages/index/index 样式 ── */
-		.hero-section {
-			margin-top: 14px;
-			margin-bottom: 22px;
-		}
-
-		.section-title-bar {
-			display: flex;
-			align-items: center;
-			justify-content: space-between;
-			margin-bottom: 16px;
-		}
-
-		.title-left {
-			display: flex;
-			align-items: center;
-			gap: 6px;
-		}
-
-		.section-title-text {
-			font-size: 20px;
-			font-weight: 700;
-			color: var(--on-surface);
-		}
-
-		.btn-history {
-			display: flex;
-			align-items: center;
-			gap: 4px;
-			background: rgba(112, 42, 225, 0.08);
-			padding: 6px 12px;
-			border-radius: 20px;
-			cursor: pointer;
-		}
-
-		.btn-history-text {
-			font-size: 13px;
-			font-weight: 600;
-			color: var(--primary);
-		}
-
-		/* 输入框容器 */
-		.input-wrap {
-			display: flex;
-			flex-direction: column;
-			gap: 16px;
-		}
-
-		.input-box {
-			background: var(--white);
-			border-radius: 24px;
-			padding: 16px;
-			box-shadow: 0 4px 20px rgba(112, 42, 225, 0.06);
-			border: 1px solid rgba(112, 42, 225, 0.08);
-		}
-
-		.link-input {
-			width: 100%;
-			height: 100px;
-			border: none;
-			outline: none;
-			resize: none;
-			font-size: 14px;
-			color: var(--on-surface);
-			font-family: inherit;
-			background: transparent;
-		}
-
-		.link-input::placeholder {
-			color: #9ea1a3;
-		}
-
-		.input-btns {
-			display: flex;
-			align-items: center;
-			justify-content: space-between;
-			margin-top: 12px;
-			padding-top: 12px;
-			border-top: 1px dashed rgba(171, 173, 175, 0.2);
-		}
-
-		.platform-logos {
-			display: flex;
-			align-items: center;
-			gap: 8px;
-			cursor: pointer;
-		}
-
-		.platform-logo {
-			width: 22px;
-			height: 22px;
-			border-radius: 6px;
-			object-fit: contain;
-		}
-
-		.btn-paste,
-		.btn-clear {
-			font-size: 13px;
-			font-weight: 600;
-			padding: 6px 14px;
-			border-radius: 16px;
-			cursor: pointer;
-			transition: all 0.2s;
-		}
-
-		.btn-paste {
-			background: rgba(112, 42, 225, 0.1);
-			color: var(--primary);
-			margin-left: auto;
-			margin-right: 8px;
-		}
-
-		.btn-clear {
-			background: rgba(89, 92, 94, 0.08);
-			color: var(--on-surface-variant);
-		}
-
-		/* 立即解析按钮 */
-		.btn-parse {
-			background: linear-gradient(135deg, #702ae1 0%, #8c46f6 100%);
-			color: var(--white);
-			height: 48px;
-			border-radius: 24px;
-			display: flex;
-			align-items: center;
-			justify-content: center;
-			gap: 8px;
-			font-size: 16px;
-			font-weight: 700;
-			box-shadow: 0 8px 24px rgba(112, 42, 225, 0.25);
-			cursor: pointer;
-			user-select: none;
-			transition: transform 0.2s, box-shadow 0.2s;
-		}
-
-		.btn-parse:active {
-			transform: scale(0.98);
-			box-shadow: 0 4px 12px rgba(112, 42, 225, 0.2);
-		}
-
-		.btn-parse.loading {
-			opacity: 0.8;
-			pointer-events: none;
-		}
-
-		/* 快捷示例卡片 (与 DouMP 1:1 统一) */
-		.example-card {
-			background: rgba(255, 255, 255, 0.92);
-			border-radius: 20px;
-			padding: 14px 16px;
-			border: 1px solid rgba(112, 42, 225, 0.08);
-			box-shadow: 0 6px 18px rgba(112, 42, 225, 0.05);
-		}
-
-		.example-card-header {
-			display: flex;
-			align-items: center;
-			justify-content: space-between;
-			margin-bottom: 8px;
-			padding-bottom: 8px;
-			border-bottom: 1px solid rgba(112, 42, 225, 0.08);
-		}
-
-		.example-card-title-wrap {
-			display: flex;
-			align-items: center;
-			gap: 6px;
-		}
-
-		.example-card-title {
-			font-size: 14px;
-			font-weight: 700;
-			color: var(--on-surface);
-		}
-
-		.example-card-tip {
-			font-size: 11px;
-			color: var(--on-surface-variant);
-			opacity: 0.75;
-		}
-
-		.example-list {
-			display: flex;
-			flex-direction: column;
-		}
-
-		.example-row {
-			display: flex;
-			align-items: center;
-			justify-content: space-between;
-			padding: 8px 0;
-			border-bottom: 1px solid rgba(171, 173, 175, 0.14);
-		}
-
-		.example-row:last-child {
-			border-bottom: none;
-			padding-bottom: 2px;
-		}
-
-		.example-platform {
-			display: flex;
-			align-items: center;
-			gap: 8px;
-		}
-
-		.example-platform-icon {
-			width: 20px;
-			height: 20px;
-			border-radius: 5px;
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			flex-shrink: 0;
-		}
-
-		.example-platform-icon svg {
-			width: 20px;
-			height: 20px;
-			display: block;
-		}
-
-		.example-platform-name {
-			font-size: 14px;
-			font-weight: 600;
-			color: var(--on-surface);
-		}
-
-		.example-actions {
-			display: flex;
-			align-items: center;
-			gap: 8px;
-		}
-
-		.btn-example {
-			display: inline-flex;
-			align-items: center;
-			gap: 4px;
-			padding: 5px 12px;
-			border-radius: 9999px;
-			cursor: pointer;
-			user-select: none;
-			transition: transform 0.2s, opacity 0.2s;
-		}
-
-		.btn-example:active {
-			transform: scale(0.95);
-			opacity: 0.85;
-		}
-
-		.btn-example-video {
-			background: rgba(112, 42, 225, 0.08);
-			color: var(--primary);
-		}
-
-		.btn-example-image {
-			background: rgba(0, 101, 118, 0.08);
-			color: var(--tertiary);
-		}
-
-		.btn-example-text {
-			font-size: 12px;
-			font-weight: 600;
-		}
-
-		/* SEO 语义化页脚 (静态 HTML 直出，方便搜索引擎收录) */
-		.seo-footer {
-			max-width: 500px;
-			margin: 0 auto 96px;
-			padding: 0 20px 16px;
-			color: var(--on-surface-variant);
-			font-size: 12px;
-			line-height: 1.7;
-		}
-
-		.seo-footer h1 {
-			font-size: 14px;
-			font-weight: 700;
-			color: var(--on-surface);
-			margin-bottom: 6px;
-		}
-
-		.seo-footer p {
-			margin-bottom: 6px;
-			opacity: 0.85;
-		}
-
-		/* Bento Grid */
-		.bento-grid {
-			display: grid;
-			grid-template-columns: repeat(2, 1fr);
-			gap: 12px;
-			margin-bottom: 24px;
-		}
-
-		.bento-card {
-			background: var(--white);
-			border-radius: 20px;
-			padding: 16px;
-			display: flex;
-			flex-direction: column;
-			gap: 12px;
-			box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
-		}
-
-		.bento-full {
-			grid-column: span 2;
-		}
-
-		.bento-full-row {
-			flex-direction: row;
-			align-items: center;
-		}
-
-		.bento-icon-wrap {
-			width: 44px;
-			height: 44px;
-			border-radius: 14px;
-			display: flex;
-			align-items: center;
-			justify-content: center;
-			flex-shrink: 0;
-		}
-
-		.bento-icon-primary {
-			background: rgba(112, 42, 225, 0.1);
-			color: #4a0fa8;
-		}
-
-		.bento-icon-tertiary {
-			background: rgba(83, 221, 252, 0.15);
-			color: #004d5c;
-		}
-
-		.bento-card-body {
-			display: flex;
-			flex-direction: column;
-			gap: 2px;
-		}
-
-		.bento-card-title {
-			font-size: 15px;
-			font-weight: 700;
-			color: var(--on-surface);
-		}
-
-		.bento-card-title-tertiary {
-			color: #004d5c;
-		}
-
-		.bento-card-desc {
-			font-size: 12px;
-			color: var(--on-surface-variant);
-		}
-
-		/* ── 使用教程 (1:1 DouMP) ── */
-		.tutorial-section {
-			padding-bottom: 30px;
-			margin-bottom: 24px;
-		}
-
-		.tutorial-header {
-			display: flex;
-			align-items: center;
-			gap: 8px;
-			margin-bottom: 20px;
-		}
-
-		.tutorial-title {
-			font-size: 20px;
-			font-weight: 700;
-			color: var(--on-surface);
-			letter-spacing: -0.25px;
-		}
-
-		.steps-list {
-			display: flex;
-			flex-direction: column;
-			gap: 14px;
-		}
-
-		.step-item {
-			display: flex;
-			align-items: flex-start;
-			gap: 16px;
-			padding: 20px;
-			background: var(--white);
-			border-radius: 32px;
-			border: 1px solid rgba(171, 173, 175, 0.1);
-			box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-		}
-
-		.step-num {
-			width: 40px;
-			height: 40px;
-			border-radius: 50%;
-			background: linear-gradient(135deg, #702ae1 0%, #b28cff 100%);
-			color: var(--white);
-			display: flex;
-			align-items: center;
-			justify-content: center;
-			font-size: 15px;
-			font-weight: 700;
-			flex-shrink: 0;
-			box-shadow: 0 4px 12px rgba(112, 42, 225, 0.2);
-		}
-
-		.step-text {
-			font-size: 14px;
-			font-weight: 500;
-			color: var(--on-surface);
-			line-height: 1.625;
-			padding-top: 4px;
-			flex: 1;
-		}
-
-		/* ── 分享 CTA（固定悬浮底部 1:1 DouMP） ── */
-		.share-cta {
-			position: fixed;
-			bottom: 24px;
-			left: 50%;
-			transform: translateX(-50%);
-			width: calc(100% - 48px);
-			max-width: 552px;
-			z-index: 99;
-			background: linear-gradient(135deg, #FF758C 0%, #7117EA 100%);
-			border-radius: 24px;
-			padding: 12px 20px;
-			display: flex;
-			align-items: center;
-			justify-content: space-between;
-			box-shadow: 0 4px 20px rgba(112, 42, 225, 0.3);
-			border: 1px solid rgba(255, 255, 255, 0.15);
-			transition: opacity 0.3s;
-		}
-
-		.share-cta:active {
-			opacity: 0.9;
-		}
-
-		.share-cta-left {
-			display: flex;
-			align-items: center;
-			gap: 12px;
-			flex: 1;
-			min-width: 0;
-			overflow: hidden;
-		}
-
-		.share-icon-wrap {
-			width: 40px;
-			height: 40px;
-			border-radius: 16px;
-			background: rgba(255, 255, 255, 0.2);
-			display: flex;
-			align-items: center;
-			justify-content: center;
-			flex-shrink: 0;
-			color: #ffffff;
-		}
-
-		.share-text-wrap {
-			display: flex;
-			flex-direction: column;
-			gap: 2px;
-			flex: 1;
-			min-width: 0;
-			overflow: hidden;
-		}
-
-		.share-title {
-			display: block;
-			font-size: 16px;
-			font-weight: 700;
-			color: #ffffff;
-			white-space: nowrap;
-			overflow: hidden;
-			text-overflow: ellipsis;
-		}
-
-		.share-desc {
-			display: block;
-			font-size: 12px;
-			color: rgba(255, 255, 255, 0.8);
-			white-space: nowrap;
-			overflow: hidden;
-			text-overflow: ellipsis;
-		}
-
-		.btn-share {
-			width: 80px;
-			height: 40px;
-			background: #ffffff !important;
-			color: #7117EA !important;
-			font-size: 14px !important;
-			font-weight: 800 !important;
-			padding: 0 !important;
-			border: none !important;
-			border-radius: 16px !important;
-			white-space: nowrap;
-			flex-shrink: 0;
-			box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-			cursor: pointer;
-			animation: share-pulse 2s infinite ease-in-out;
-			display: flex;
-			align-items: center;
-			justify-content: center;
-		}
-
-		@keyframes share-pulse {
-
-			0%,
-			100% {
-				transform: scale(1);
-			}
-
-			50% {
-				transform: scale(1.05);
-			}
-		}
-
-		/* ── pages/detail/detail 样式 ── */
-		.author-card {
-			background: var(--white);
-			border-radius: 24px;
-			padding: 20px;
-			margin-bottom: 20px;
-			position: relative;
-			overflow: hidden;
-			box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
-		}
-
-		.glow-accent {
-			position: absolute;
-			top: -48px;
-			right: -48px;
-			width: 128px;
-			height: 128px;
-			background: rgba(112, 42, 225, 0.08);
-			filter: blur(40px);
-			border-radius: 50%;
-			pointer-events: none;
-		}
-
-		.author-header {
-			display: flex;
-			align-items: flex-start;
-			gap: 12px;
-			margin-bottom: 14px;
-			position: relative;
-			z-index: 1;
-		}
-
-		.avatar-wrap {
-			position: relative;
-			flex-shrink: 0;
-			cursor: pointer;
-		}
-
-		.avatar {
-			width: 56px;
-			height: 56px;
-			border-radius: 50%;
-			box-shadow: 0 0 0 4px rgba(178, 140, 255, 0.2);
-			object-fit: cover;
-		}
-
-		.author-info {
-			flex: 1;
-			display: flex;
-			flex-direction: column;
-			gap: 4px;
-			min-width: 0;
-		}
-
-		.author-name {
-			font-size: 17px;
-			font-weight: 700;
-			color: var(--on-surface);
-			white-space: nowrap;
-			overflow: hidden;
-			text-overflow: ellipsis;
-			cursor: pointer;
-		}
-
-		.author-meta {
-			font-size: 13px;
-			font-weight: 500;
-			color: var(--on-surface-variant);
-			overflow: hidden;
-			text-overflow: ellipsis;
-			white-space: nowrap;
-			cursor: pointer;
-		}
-
-		.btn-copy {
-			background: var(--surface-container-highest);
-			color: var(--primary);
-			padding: 6px 12px;
-			border-radius: 16px;
-			font-size: 12px;
-			font-weight: 700;
-			flex-shrink: 0;
-			display: flex;
-			align-items: center;
-			gap: 4px;
-			cursor: pointer;
-		}
-
-		.content-wrap {
-			margin-bottom: 16px;
-			cursor: pointer;
-		}
-
-		.content-title {
-			font-size: 14px;
-			color: var(--on-surface);
-			line-height: 1.5;
-			word-break: break-all;
-		}
-
-		.stats-row {
-			display: flex;
-			align-items: center;
-			justify-content: space-around;
-			background: rgba(112, 42, 225, 0.03);
-			border-radius: 16px;
-			padding: 10px 4px;
-		}
-
-		.stat-item {
-			display: flex;
-			flex-direction: column;
-			align-items: center;
-			gap: 2px;
-			cursor: pointer;
-			flex: 1;
-		}
-
-		.stat-label {
-			font-size: 14px;
-			font-weight: 700;
-			color: var(--on-surface);
-		}
-
-		.stat-meta {
-			display: flex;
-			align-items: center;
-			gap: 2px;
-		}
-
-		.stat-name {
-			font-size: 11px;
-			color: var(--on-surface-variant);
-		}
-
-		.stat-divider {
-			width: 1px;
-			height: 20px;
-			background: rgba(171, 173, 175, 0.2);
-		}
-
-		.section-header {
-			display: flex;
-			align-items: center;
-			justify-content: space-between;
-			margin-bottom: 12px;
-		}
-
-		.section-title {
-			font-size: 16px;
-			font-weight: 700;
-			color: var(--on-surface);
-		}
-
-		.platform-source {
-			display: flex;
-			align-items: center;
-			gap: 4px;
-			background: rgba(112, 42, 225, 0.06);
-			border-radius: 9999px;
-			padding: 4px 8px;
-			flex-shrink: 0;
-		}
-
-		.platform-source-text {
-			font-size: 11px;
-			font-weight: 500;
-			color: var(--on-surface-variant);
-		}
-
-		.platform-source-logo {
-			width: 16px;
-			height: 16px;
-			border-radius: 3px;
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			overflow: hidden;
-			flex-shrink: 0;
-		}
-
-		.platform-source-logo svg,
-		.platform-source-logo .platform-logo {
-			width: 16px !important;
-			height: 16px !important;
-			display: block;
-		}
-
-		.platform-logos .platform-logo {
-			width: 18px;
-			height: 18px;
-			border-radius: 4px;
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			overflow: hidden;
-			flex-shrink: 0;
-		}
-
-		.platform-logos .platform-logo svg {
-			width: 18px !important;
-			height: 18px !important;
-			display: block;
-		}
-
-		.record-header .platform-logo {
-			width: 16px;
-			height: 16px;
-			border-radius: 4px;
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			overflow: hidden;
-			flex-shrink: 0;
-		}
-
-		.record-header .platform-logo svg {
-			width: 16px !important;
-			height: 16px !important;
-			display: block;
-		}
-
-		.video-card {
-			background: #000;
-			border-radius: 20px;
-			overflow: hidden;
-			box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
-			margin-bottom: 20px;
-		}
-
-		.video-player {
-			width: 100%;
-			max-height: 480px;
-			display: block;
-		}
-
-		.stats-bar {
-			display: flex;
-			align-items: center;
-			justify-content: space-between;
-			margin-bottom: 12px;
-		}
-
-		.stats-left {
-			display: flex;
-			align-items: center;
-			gap: 4px;
-		}
-
-		.stats-number {
-			font-size: 18px;
-			font-weight: 800;
-			color: var(--primary);
-		}
-
-		.stats-label {
-			font-size: 13px;
-			color: var(--on-surface-variant);
-		}
-
-		.btn-select-all {
-			display: flex;
-			align-items: center;
-			gap: 4px;
-			cursor: pointer;
-			font-size: 13px;
-			font-weight: 600;
-			color: var(--primary);
-		}
-
-		.image-grid {
-			display: grid;
-			grid-template-columns: repeat(3, 1fr);
-			gap: 10px;
-			margin-bottom: 20px;
-		}
-
-		.image-card {
-			position: relative;
-			aspect-ratio: 1;
-			border-radius: 14px;
-			overflow: hidden;
-			background: #eef;
-		}
-
-		.image-content {
-			width: 100%;
-			height: 100%;
-			object-fit: cover;
-			cursor: pointer;
-		}
-
-		.select-badge {
-			position: absolute;
-			top: 8px;
-			right: 8px;
-			width: 24px;
-			height: 24px;
-			border-radius: 50%;
-			background: rgba(0, 0, 0, 0.4);
-			border: 2px solid #fff;
-			display: flex;
-			align-items: center;
-			justify-content: center;
-			cursor: pointer;
-			color: transparent;
-			transition: all 0.2s;
-		}
-
-		.select-badge.selected {
-			background: var(--primary);
-			color: var(--white);
-		}
-
-		/* 底部固定按钮 */
-		.bottom-action {
-			position: fixed;
-			bottom: 0;
-			left: 0;
-			right: 0;
-			z-index: 95;
-			background: rgba(255, 255, 255, 0.95);
-			backdrop-filter: blur(16px);
-			-webkit-backdrop-filter: blur(16px);
-			border-top: 1px solid rgba(112, 42, 225, 0.1);
-			padding: 12px 20px;
-		}
-
-		.bottom-action-inner {
-			max-width: 600px;
-			margin: 0 auto;
-			display: flex;
-			gap: 12px;
-		}
-
-		.btn-action-share {
-			flex: 1;
-			height: 46px;
-			border-radius: 23px;
-			border: 1px solid var(--primary);
-			background: var(--white);
-			color: var(--primary);
-			display: flex;
-			align-items: center;
-			justify-content: center;
-			gap: 6px;
-			font-size: 15px;
-			font-weight: 700;
-			cursor: pointer;
-		}
-
-		.btn-action-download {
-			flex: 2;
-			height: 46px;
-			border-radius: 23px;
-			background: linear-gradient(135deg, #702ae1 0%, #8c46f6 100%);
-			color: var(--white);
-			display: flex;
-			align-items: center;
-			justify-content: center;
-			gap: 6px;
-			font-size: 15px;
-			font-weight: 700;
-			cursor: pointer;
-			box-shadow: 0 6px 18px rgba(112, 42, 225, 0.25);
-			position: relative;
-			overflow: hidden;
-			user-select: none;
-			transition: opacity 0.2s, transform 0.2s;
-		}
-
-		.btn-action-download.downloading {
-			cursor: wait;
-			opacity: 0.92;
-		}
-
-		.btn-download-progress-bar {
-			position: absolute;
-			left: 0;
-			top: 0;
-			bottom: 0;
-			background: linear-gradient(90deg, rgba(255, 255, 255, 0.16) 0%, rgba(83, 221, 252, 0.38) 100%);
-			transition: width 0.15s linear;
-			pointer-events: none;
-		}
-
-		.btn-download-content {
-			position: relative;
-			z-index: 1;
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			gap: 6px;
-		}
-
-		/* ── pages/records/records 样式 ── */
-		.records-list {
-			display: flex;
-			flex-direction: column;
-			gap: 12px;
-		}
-
-		.record-card {
-			background: var(--white);
-			border-radius: 18px;
-			padding: 16px;
-			box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
-			border: 1px solid rgba(171, 173, 175, 0.08);
-			display: flex;
-			flex-direction: column;
-			gap: 10px;
-			cursor: pointer;
-			transition: transform 0.2s;
-		}
-
-		.record-card:active {
-			transform: scale(0.99);
-		}
-
-		.record-header {
-			display: flex;
-			align-items: center;
-			justify-content: space-between;
-		}
-
-		.platform-info {
-			display: flex;
-			align-items: center;
-			gap: 6px;
-		}
-
-		.platform-name {
-			font-size: 13px;
-			font-weight: 600;
-			color: var(--on-surface);
-		}
-
-		.media-type {
-			display: flex;
-			align-items: center;
-			gap: 4px;
-			padding: 2px 8px;
-			background: rgba(112, 42, 225, 0.08);
-			border-radius: 12px;
-		}
-
-		.media-type-text {
-			font-size: 11px;
-			font-weight: 600;
-			color: var(--primary);
-		}
-
-		.record-body {
-			margin: 2px 0;
-		}
-
-		.record-title {
-			font-size: 14px;
-			color: var(--on-surface);
-			line-height: 1.4;
-			display: -webkit-box;
-			-webkit-box-orient: vertical;
-			-webkit-line-clamp: 2;
-			overflow: hidden;
-		}
-
-		.record-footer {
-			display: flex;
-			align-items: center;
-			justify-content: space-between;
-			border-top: 1px dashed rgba(171, 173, 175, 0.2);
-			padding-top: 10px;
-		}
-
-		.record-time {
-			font-size: 11px;
-			color: var(--on-surface-variant);
-		}
-
-		.btn-reparse {
-			font-size: 12px;
-			font-weight: 600;
-			color: var(--primary);
-			padding: 4px 12px;
-			background: rgba(112, 42, 225, 0.06);
-			border-radius: 16px;
-		}
-
-		.empty-state {
-			display: flex;
-			flex-direction: column;
-			justify-content: center;
-			align-items: center;
-			gap: 14px;
-			padding-top: 100px;
-		}
-
-		.custom-empty-desc {
-			font-size: 15px;
-			color: var(--on-surface-variant);
-		}
-
-		.records-load-more {
-			display: flex;
-			justify-content: center;
-			align-items: center;
-			padding: 18px 0 8px;
-			font-size: 13px;
-			color: var(--on-surface-variant);
-		}
-
-		.btn-retry {
-			border: none;
-			background: rgba(112, 42, 225, 0.08);
-			color: var(--primary);
-			font-size: 13px;
-			font-weight: 600;
-			padding: 6px 16px;
-			border-radius: 16px;
-			cursor: pointer;
-		}
-
-		.btn-retry:hover {
-			background: rgba(112, 42, 225, 0.14);
-		}
-
-		/* 骨架屏动画 */
-		.skeleton-card {
-			background: #fff;
-			height: 110px;
-			border-radius: 18px;
-			animation: skeleton-pulse 1.5s infinite ease-in-out;
-		}
-
-		@keyframes skeleton-pulse {
-			0% {
-				opacity: 0.6;
-			}
-
-			50% {
-				opacity: 1;
-			}
-
-			100% {
-				opacity: 0.6;
-			}
-		}
-
-		/* ── 弹窗 Modal ── */
-		.modal-overlay {
-			position: fixed;
-			top: 0;
-			left: 0;
-			right: 0;
-			bottom: 0;
-			z-index: 999;
-			background: rgba(0, 0, 0, 0.5);
-			backdrop-filter: blur(4px);
-			display: flex;
-			align-items: center;
-			justify-content: center;
-			padding: 20px;
-		}
-
-		.modal-box {
-			background: #fff;
-			border-radius: 24px;
-			max-width: 440px;
-			width: 100%;
-			padding: 24px;
-			box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
-			animation: modal-in 0.25s ease-out;
-		}
-
-		@keyframes modal-in {
-			from {
-				transform: scale(0.9);
-				opacity: 0;
-			}
-
-			to {
-				transform: scale(1);
-				opacity: 1;
-			}
-		}
-
-		.modal-title {
-			font-size: 18px;
-			font-weight: 700;
-			color: var(--on-surface);
-			margin-bottom: 14px;
-			text-align: center;
-		}
-
-		.modal-content {
-			font-size: 13px;
-			color: var(--on-surface-variant);
-			line-height: 1.6;
-			display: flex;
-			flex-direction: column;
-			gap: 10px;
-			margin-bottom: 20px;
-		}
-
-		.modal-btn-confirm {
-			background: var(--primary);
-			color: #fff;
-			border: none;
-			width: 100%;
-			height: 44px;
-			border-radius: 22px;
-			font-size: 15px;
-			font-weight: 700;
-			cursor: pointer;
-		}
-
-		/* Lightbox 预览弹窗 */
-		.lightbox-overlay {
-			position: fixed;
-			top: 0;
-			left: 0;
-			right: 0;
-			bottom: 0;
-			z-index: 1000;
-			background: rgba(0, 0, 0, 0.9);
-			display: flex;
-			align-items: center;
-			justify-content: center;
-			padding: 10px;
-		}
-
-		.lightbox-img {
-			max-width: 100%;
-			max-height: 90vh;
-			object-fit: contain;
-			border-radius: 8px;
-		}
-
-		/* Toast 提示框 */
-		.toast-box {
-			position: fixed;
-			top: 50%;
-			left: 50%;
-			transform: translate(-50%, -50%);
-			z-index: 2000;
-			background: rgba(0, 0, 0, 0.85);
-			color: #fff;
-			padding: 12px 24px;
-			border-radius: 20px;
-			font-size: 14px;
-			font-weight: 500;
-			text-align: center;
-			pointer-events: none;
-			box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
-		}
-
-		/* 静态 SEO 说明与常见问题区（脱离 Vue，爬虫零 JS 直读） */
-		.seo-footer {
-			max-width: 720px;
-			margin: 0 auto 36px;
-			padding: 20px 24px;
-			color: #646a73;
-			font-size: 13px;
-			line-height: 1.7;
-		}
-
-		.seo-footer h2 {
-			font-size: 15px;
-			font-weight: 700;
-			color: #2c2f31;
-			margin-bottom: 8px;
-		}
-
-		.seo-faq-list {
-			margin-top: 14px;
-			display: grid;
-			gap: 10px;
-		}
-
-		.seo-faq-item h3 {
-			font-size: 13px;
-			font-weight: 600;
-			color: #3f434a;
-			margin-bottom: 2px;
-		}
-
-		.seo-faq-item p {
-			margin: 0;
-			color: #646a73;
-		}
-
-		/* SVG Icon 助手类 */
-		.icon-svg {
-			display: inline-block;
-			vertical-align: middle;
-			fill: currentColor;
-		}
-
-		.icon-stroke {
-			fill: none !important;
-		}
-	</style>
+	<link rel="stylesheet" href="/css/index.css?v=<%= assetVersion %>" />
 </head>
 
 <body>
-	<div id="app" v-cloak>
-		<div class="container">
-			<!-- 顶部 Header -->
-			<header class="header">
-				<div class="header-inner">
-					<button v-if="currentPage !== 'index'" class="btn-back-nav" @click="goToPage('index')">
-						<svg class="icon-svg" width="18" height="18" viewBox="0 0 24 24">
-							<path d="M15.41 16.59L10.83 12l4.58-4.59L14 6l-6 6 6 6 1.41-1.41z" />
-						</svg>
-						返回
-					</button>
+	<!-- 官方 Lucide Icons SVG Symbol Sprite（0 外部请求） -->
+	<svg class="svg-sprite" aria-hidden="true">
+		<symbol id="i-chevron-left" viewBox="0 0 24 24">
+			<path d="m15 18-6-6 6-6" />
+		</symbol>
+		<symbol id="i-chevron-down" viewBox="0 0 24 24">
+			<path d="m6 9 6 6 6-6" />
+		</symbol>
+		<symbol id="i-link-2" viewBox="0 0 24 24">
+			<path d="M9 17H7A5 5 0 0 1 7 7h2" />
+			<path d="M15 7h2a5 5 0 1 1 0 10h-2" />
+			<line x1="8" x2="16" y1="12" y2="12" />
+		</symbol>
+		<symbol id="i-history" viewBox="0 0 24 24">
+			<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+			<path d="M3 3v5h5" />
+			<path d="M12 7v5l4 2" />
+		</symbol>
+		<symbol id="i-clipboard-paste" viewBox="0 0 24 24">
+			<path d="M12 14h8" />
+			<path d="M16 4h2a2 2 0 0 1 2 2v2.37" />
+			<path d="m17 17 3-3-3-3" />
+			<path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-.37" />
+			<rect x="8" y="2" width="8" height="4" rx="1" />
+		</symbol>
+		<symbol id="i-eraser" viewBox="0 0 24 24">
+			<path
+				d="M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21" />
+			<path d="m5.082 11.09 8.828 8.828" />
+		</symbol>
+		<symbol id="i-zap" viewBox="0 0 24 24">
+			<path
+				d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z" />
+		</symbol>
+		<symbol id="i-sparkles" viewBox="0 0 24 24">
+			<path
+				d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z" />
+			<path d="M20 2v4" />
+			<path d="M22 4h-4" />
+			<circle cx="4" cy="20" r="2" />
+		</symbol>
+		<symbol id="i-circle-play" viewBox="0 0 24 24">
+			<path d="M9 9.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997A1 1 0 0 1 9 14.996z" />
+			<circle cx="12" cy="12" r="10" />
+		</symbol>
+		<symbol id="i-image" viewBox="0 0 24 24">
+			<rect width="18" height="18" x="3" y="3" rx="2" ry="2" />
+			<circle cx="9" cy="9" r="2" />
+			<path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
+		</symbol>
+		<symbol id="i-gauge" viewBox="0 0 24 24">
+			<path d="m12 14 4-4" />
+			<path d="M3.34 19a10 10 0 1 1 17.32 0" />
+		</symbol>
+		<symbol id="i-film" viewBox="0 0 24 24">
+			<rect width="18" height="18" x="3" y="3" rx="2" />
+			<path d="M7 3v18" />
+			<path d="M3 7.5h4" />
+			<path d="M3 12h18" />
+			<path d="M3 16.5h4" />
+			<path d="M17 3v18" />
+			<path d="M17 7.5h4" />
+			<path d="M17 16.5h4" />
+		</symbol>
+		<symbol id="i-layers" viewBox="0 0 24 24">
+			<path
+				d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" />
+			<path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" />
+			<path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" />
+		</symbol>
+		<symbol id="i-wand-sparkles" viewBox="0 0 24 24">
+			<path
+				d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72" />
+			<path d="m14 7 3 3" />
+			<path d="M5 6v4" />
+			<path d="M19 14v4" />
+			<path d="M10 2v2" />
+			<path d="M7 8H3" />
+			<path d="M21 16h-4" />
+			<path d="M11 3H9" />
+		</symbol>
+		<symbol id="i-circle-help" viewBox="0 0 24 24">
+			<circle cx="12" cy="12" r="10" />
+			<path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5" />
+			<path d="M12 17h.01" />
+		</symbol>
+		<symbol id="i-copy" viewBox="0 0 24 24">
+			<rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+			<path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+		</symbol>
+		<symbol id="i-thumbs-up" viewBox="0 0 24 24">
+			<path
+				d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88" />
+			<path d="M7 10v12" />
+		</symbol>
+		<symbol id="i-message-circle" viewBox="0 0 24 24">
+			<path
+				d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719" />
+		</symbol>
+		<symbol id="i-share-2" viewBox="0 0 24 24">
+			<circle cx="18" cy="5" r="3" />
+			<circle cx="6" cy="12" r="3" />
+			<circle cx="18" cy="19" r="3" />
+			<line x1="8.59" x2="15.42" y1="13.51" y2="17.49" />
+			<line x1="15.41" x2="8.59" y1="6.51" y2="10.49" />
+		</symbol>
+		<symbol id="i-star" viewBox="0 0 24 24">
+			<path
+				d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z" />
+		</symbol>
+		<symbol id="i-circle-check" viewBox="0 0 24 24">
+			<circle cx="12" cy="12" r="10" />
+			<path d="m16 9-5.5 5.5L8 12" />
+		</symbol>
+		<symbol id="i-check" viewBox="0 0 24 24">
+			<path d="M20 6 9 17l-5-5" />
+		</symbol>
+		<symbol id="i-download" viewBox="0 0 24 24">
+			<path d="M12 15V3" />
+			<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+			<path d="m7 10 5 5 5-5" />
+		</symbol>
+		<symbol id="i-x" viewBox="0 0 24 24">
+			<path d="M18 6 6 18" />
+			<path d="m6 6 12 12" />
+		</symbol>
+		<symbol id="i-inbox" viewBox="0 0 24 24">
+			<polyline points="22 12 16 12 14 15 10 15 8 12 2 12" />
+			<path
+				d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11" />
+		</symbol>
+	</svg>
 
-					<div class="header-title-box">
-						<h1 class="header-title">天天下载</h1>
-						<div class="header-subtitle">无水印下载 · 永久免费使用</div>
-					</div>
+	<div class="container">
+		<!-- 顶部导航（纯 SSR 直出，零 JS 二次渲染） -->
+		<header class="header">
+			<div class="header-inner">
+				<button id="btn-back" type="button" class="btn-back-nav" hidden>
+					<svg class="lucide lucide-md" aria-hidden="true">
+						<use href="#i-chevron-left" />
+					</svg>
+					<span>返回</span>
+				</button>
+
+				<div class="header-title-box">
+					<h1 class="header-title">天天下载</h1>
+					<p class="header-subtitle">
+						<%= mpConfig.subtitle %>
+					</p>
 				</div>
-			</header>
+			</div>
+		</header>
 
-			<div class="header-placeholder"></div>
+		<div class="header-placeholder" aria-hidden="true"></div>
 
-			<!-- 主页面区域 -->
-			<main class="main">
-				<!-- ── 1. 首页 (pages/index/index) ── -->
-				<div v-if="currentPage === 'index'">
-					<div class="hero-section">
-						<div class="section-title-bar">
-							<div class="title-left">
-								<svg class="icon-svg" width="18" height="18" color="#702ae1" viewBox="0 0 24 24">
-									<path
-										d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z" />
-								</svg>
-								<span class="section-title-text">解析下载</span>
-							</div>
-							<div class="btn-history" @click="goToPage('records')">
-								<svg class="icon-svg" width="16" height="16" color="#702ae1" viewBox="0 0 24 24">
-									<path
-										d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z" />
-								</svg>
-								<span class="btn-history-text">历史记录</span>
+		<!-- 主内容区 -->
+		<main class="main">
+			<!-- ── 1. 首页（纯 SSR 静态直出，零 JS 完整可索引） ── -->
+			<div id="view-index">
+				<section class="hero-section" aria-label="链接解析">
+					<div class="section-title-bar">
+						<div class="title-left">
+							<svg class="lucide lucide-md" aria-hidden="true">
+								<use href="#i-link-2" />
+							</svg>
+							<h2 class="section-title-text">解析下载</h2>
+						</div>
+						<button id="btn-history" type="button" class="btn-history">
+							<svg class="lucide lucide-sm" aria-hidden="true">
+								<use href="#i-history" />
+							</svg>
+							<span>历史记录</span>
+						</button>
+					</div>
+
+					<div class="input-wrap">
+						<div class="input-box">
+							<textarea id="share-input" class="link-input" aria-label="分享链接输入框"
+								placeholder="<%= mpConfig.inputPlaceholder %>"></textarea>
+
+							<div class="input-btns">
+								<button id="btn-about" type="button" class="platform-logos" aria-label="查看支持平台与工具说明">
+									<% mpConfig.platforms.forEach(function (p) { %>
+										<img class="platform-logo" src="<%= p.icon %>" alt="<%= p.name %>" width="20"
+											height="20" />
+										<% }) %>
+								</button>
+								<button id="btn-paste" type="button" class="btn-paste">
+									<svg class="lucide lucide-sm" aria-hidden="true">
+										<use href="#i-clipboard-paste" />
+									</svg>
+									<span>粘贴</span>
+								</button>
+								<button id="btn-clear" type="button" class="btn-clear">
+									<svg class="lucide lucide-sm" aria-hidden="true">
+										<use href="#i-eraser" />
+									</svg>
+									<span>清空</span>
+								</button>
 							</div>
 						</div>
 
-						<div class="input-wrap">
-							<div class="input-box">
-								<textarea class="link-input" placeholder="请粘贴抖音、快手、小红书、B站、今日头条的分享内容或链接"
-									v-model="shareText" ref="textareaRef"></textarea>
+						<button id="btn-parse" type="button" class="btn-parse">
+							<svg class="lucide lucide-md" aria-hidden="true">
+								<use href="#i-zap" />
+							</svg>
+							<span id="btn-parse-text">立即解析</span>
+						</button>
 
-								<div class="input-btns">
-									<div class="platform-logos" @click="dialogVisible = true">
-										<span v-html="svgLogos.douyin"></span>
-										<span v-html="svgLogos.kuaishou"></span>
-										<span v-html="svgLogos.xiaohongshu"></span>
-										<span v-html="svgLogos.bilibili"></span>
-										<span v-html="svgLogos.toutiao"></span>
-									</div>
-									<div class="btn-paste" @click="pasteInput">粘贴</div>
-									<div class="btn-clear" @click="clearInput">清空</div>
-								</div>
-							</div>
+						<% if (mpConfig.notice) { %>
+							<p class="parse-notice-tip">
+								<%= mpConfig.notice %>
+							</p>
+							<% } %>
 
-							<div class="btn-parse" :class="{ loading: isLoading }" @click="parseVideo">
-								<svg class="icon-svg" width="20" height="20" viewBox="0 0 24 24">
-									<path d="M11 15H6l7-14v8h5l-7 14v-8z" />
-								</svg>
-								<span class="btn-parse-text">{{ isLoading ? '解析中...' : '立即解析' }}</span>
-							</div>
-
-							<!-- 各平台快捷示例卡片 -->
-							<div class="example-card" v-if="exampleGroups.length > 0">
-								<div class="example-card-header">
-									<div class="example-card-title-wrap">
-										<svg class="icon-svg" width="16" height="16" color="#702ae1"
-											viewBox="0 0 24 24">
-											<path
-												d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z" />
-										</svg>
-										<span class="example-card-title">快捷示例</span>
-									</div>
-									<span class="example-card-tip">点击一键解析体验</span>
-								</div>
-
-								<div class="example-list">
-									<div class="example-row" v-for="group in exampleGroups" :key="group.platform">
-										<div class="example-platform">
-											<span class="example-platform-icon"
-												v-html="svgLogos[group.platform]"></span>
-											<span class="example-platform-name">{{ group.platformName }}</span>
-										</div>
-
-										<div class="example-actions">
-											<div v-for="btn in group.items" :key="btn.type" class="btn-example"
-												:class="btn.type === 'image' ? 'btn-example-image' : 'btn-example-video'"
-												@click="useExample(btn.text)">
-												<svg v-if="btn.type === 'image'" class="icon-svg" width="13" height="13"
-													viewBox="0 0 24 24">
-													<path
-														d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z" />
+								<!-- 各平台快捷示例卡片（纯 SSR 直出） -->
+								<% if (exampleGroups.length> 0) { %>
+									<section class="example-card" aria-label="各平台快捷示例">
+										<div class="example-card-header">
+											<div class="example-card-title-wrap">
+												<svg class="lucide lucide-sm" aria-hidden="true">
+													<use href="#i-sparkles" />
 												</svg>
-												<svg v-else class="icon-svg" width="13" height="13" viewBox="0 0 24 24">
-													<path
-														d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z" />
-												</svg>
-												<span class="btn-example-text">{{ btn.shortLabel }}</span>
+												<h3 class="example-card-title">快捷示例</h3>
 											</div>
+											<span class="example-card-tip">点击一键解析体验</span>
 										</div>
-									</div>
-								</div>
-							</div>
-						</div>
+
+										<ul class="example-list" id="example-list">
+											<% exampleGroups.forEach(function (group) { %>
+												<li class="example-row">
+													<div class="example-platform">
+														<img class="platform-logo" src="<%= group.icon %>"
+															alt="<%= group.platformName %>" width="20" height="20" />
+														<span class="example-platform-name">
+															<%= group.platformName %>
+														</span>
+													</div>
+													<div class="example-actions">
+														<% group.items.forEach(function (btn) { %>
+															<button type="button"
+																class="btn-example <%= btn.type === 'image' ? 'btn-example-image' : 'btn-example-video' %>"
+																data-example-text="<%= btn.text %>">
+																<svg class="lucide lucide-sm" aria-hidden="true">
+																	<use
+																		href="<%= btn.type === 'image' ? '#i-image' : '#i-circle-play' %>" />
+																</svg>
+																<span>
+																	<%= btn.shortLabel %>
+																</span>
+															</button>
+															<% }) %>
+													</div>
+												</li>
+												<% }) %>
+										</ul>
+									</section>
+									<% } %>
 					</div>
+				</section>
 
-					<!-- Bento Grid -->
-					<div class="bento-grid">
-						<div class="bento-card">
-							<div class="bento-icon-wrap bento-icon-primary">
-								<svg class="icon-svg" width="24" height="24" viewBox="0 0 24 24">
-									<path d="M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8 8-8z" />
-								</svg>
-							</div>
-							<div class="bento-card-body">
-								<div class="bento-card-title">极速解析</div>
-								<div class="bento-card-desc">秒级获取下载地址</div>
-							</div>
-						</div>
-
-						<div class="bento-card">
-							<div class="bento-icon-wrap bento-icon-tertiary">
-								<svg class="icon-svg" width="24" height="24" viewBox="0 0 24 24">
-									<path
-										d="M19 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-8 12H9.5v-2h-2v2H6V9h1.5v2.5h2V9H11v6zm7-1c0 .55-.45 1-1 1h-4V9h4c.55 0 1 .45 1 1v4zm-1.5-3.5h-2v3h2v-3z" />
-								</svg>
-							</div>
-							<div class="bento-card-body">
-								<div class="bento-card-title bento-card-title-tertiary">原画品质</div>
-								<div class="bento-card-desc">最高画质原始采样</div>
-							</div>
-						</div>
-
-						<div class="bento-card bento-full bento-full-row">
-							<div class="bento-icon-wrap bento-icon-primary">
-								<svg class="icon-svg" width="24" height="24" viewBox="0 0 24 24">
-									<path
-										d="M4 6h18V4H4c-1.1 0-2 .9-2 2v11H0v3h14v-3H4V6zm19 2h-6c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h6c.55 0 1-.45 1-1V9c0-.55-.45-1-1-1zm-1 9h-4v-7h4v7z" />
-								</svg>
-							</div>
-							<div class="bento-card-body">
-								<div class="bento-card-title">多平台支持</div>
-								<div class="bento-card-desc">支持解析抖音、快手、小红书、B站、今日头条分享链接</div>
-							</div>
-						</div>
-
-						<div class="bento-card bento-full bento-full-row">
-							<div class="bento-icon-wrap bento-icon-primary">
-								<svg class="icon-svg" width="24" height="24" viewBox="0 0 24 24">
-									<path
-										d="M9.64 7.64c.23-.5.36-1.05.36-1.64 0-2.21-1.79-4-4-4S2 3.79 2 6s1.79 4 4 4c.59 0 1.14-.13 1.64-.36L10 12l-2.36 2.36C7.14 14.13 6.59 14 6 14c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4c0-.59-.13-1.14-.36-1.64L12 14l7 7h3v-1L9.64 7.64zM6 8c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm0 12c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm6-7.5c-.28 0-.5-.22-.5-.5s.22-.5.5-.5.5.22.5.5-.22.5-.5.5zM19 3l-6 6 2 2 7-7V3h-3z" />
-								</svg>
-							</div>
-							<div class="bento-card-body">
-								<div class="bento-card-title">无水印下载</div>
-								<div class="bento-card-desc">自动去除视频平台专属水印标识</div>
-							</div>
-						</div>
-					</div>
-
-					<!-- 使用教程 -->
-					<div class="tutorial-section">
-						<div class="tutorial-header">
-							<svg class="icon-svg icon-stroke" width="20" height="20" viewBox="0 0 24 24" fill="none"
-								stroke="#702ae1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-								<circle cx="12" cy="12" r="9" fill="none" stroke="#702ae1" stroke-width="2"></circle>
-								<path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" fill="none" stroke="#702ae1"
-									stroke-width="2"></path>
-								<circle cx="12" cy="17" r="1" fill="#702ae1" stroke="none"></circle>
+				<!-- Bento Grid 特性卡片（1:1 DouMP + Lucide 线性图标） -->
+				<section class="bento-grid" aria-label="核心特性">
+					<article class="bento-card">
+						<div class="bento-icon-wrap bento-icon-primary">
+							<svg class="lucide lucide-xl" aria-hidden="true">
+								<use href="#i-gauge" />
 							</svg>
-							<span class="tutorial-title">使用教程</span>
 						</div>
+						<div class="bento-card-body">
+							<h3 class="bento-card-title">极速解析</h3>
+							<p class="bento-card-desc">秒级获取下载地址</p>
+						</div>
+					</article>
 
-						<div class="steps-list">
-							<div class="step-item">
-								<div class="step-num">1</div>
-								<div class="step-text">打开抖音、快手、小红书、B站或今日头条，找到想要的视频或图文</div>
-							</div>
-							<div class="step-item">
-								<div class="step-num">2</div>
-								<div class="step-text">点击分享按钮，选择「复制链接」或「复制分享内容」</div>
-							</div>
-							<div class="step-item">
-								<div class="step-num">3</div>
-								<div class="step-text">返回网页，粘贴链接并点击解析</div>
-							</div>
-							<div class="step-item">
-								<div class="step-num">4</div>
-								<div class="step-text">视频点击「下载视频」保存到本地，图片可批量选择下载</div>
-							</div>
+					<article class="bento-card">
+						<div class="bento-icon-wrap bento-icon-tertiary">
+							<svg class="lucide lucide-xl" aria-hidden="true">
+								<use href="#i-film" />
+							</svg>
 						</div>
+						<div class="bento-card-body">
+							<h3 class="bento-card-title bento-card-title-tertiary">原画品质</h3>
+							<p class="bento-card-desc">最高画质原始采样</p>
+						</div>
+					</article>
+
+					<article class="bento-card bento-full">
+						<div class="bento-icon-wrap bento-icon-primary">
+							<svg class="lucide lucide-xl" aria-hidden="true">
+								<use href="#i-layers" />
+							</svg>
+						</div>
+						<div class="bento-card-body">
+							<h3 class="bento-card-title">多平台支持</h3>
+							<p class="bento-card-desc">
+								<%= mpConfig.multiPlatformDesc %>
+							</p>
+						</div>
+					</article>
+
+					<article class="bento-card bento-full">
+						<div class="bento-icon-wrap bento-icon-primary">
+							<svg class="lucide lucide-xl" aria-hidden="true">
+								<use href="#i-wand-sparkles" />
+							</svg>
+						</div>
+						<div class="bento-card-body">
+							<h3 class="bento-card-title">无水印下载</h3>
+							<p class="bento-card-desc">自动去除视频平台专属水印标识</p>
+						</div>
+					</article>
+				</section>
+
+				<!-- 使用教程（纯 SSR 直出，1:1 DouMP） -->
+				<section class="tutorial-section" aria-label="使用教程">
+					<div class="tutorial-header">
+						<svg class="lucide lucide-md" aria-hidden="true">
+							<use href="#i-circle-help" />
+						</svg>
+						<h2 class="tutorial-title">使用教程</h2>
 					</div>
-				</div>
 
-				<!-- ── 2. 详情页 (pages/detail/detail) ── -->
-				<div v-if="currentPage === 'detail' && parseResult">
-					<!-- 作者卡片 -->
-					<div class="author-card">
-						<div class="glow-accent"></div>
-						<div class="author-header">
-							<div class="avatar-wrap"
-								@click="previewImage(parseResult.author ? parseResult.author.avatar : '')">
-								<img class="avatar" :src="parseResult.author ? parseResult.author.avatar : ''"
-									alt="avatar" />
-							</div>
-							<div class="author-info">
-								<div class="author-name"
-									@click="copyText(parseResult.author ? parseResult.author.nickname : '', '用户名')">{{
-									parseResult.author ? parseResult.author.nickname : '' }}</div>
-								<div class="author-meta"
-									@click="copyText(parseResult.author ? parseResult.author.author_id : '', '用户ID')">
-									@{{
-									parseResult.author ? parseResult.author.author_id : '' }}</div>
-							</div>
-							<div class="btn-copy" @click="copyAuthorInfo">
-								<svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24">
-									<path
-										d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z" />
+					<ol class="steps-list">
+						<% webTutorialSteps.forEach(function (step, idx) { %>
+							<li class="step-item">
+								<div class="step-num" aria-hidden="true">
+									<%= idx + 1 %>
+								</div>
+								<p class="step-text">
+									<%= step %>
+								</p>
+							</li>
+							<% }) %>
+					</ol>
+				</section>
+
+				<!-- 常见问题（原生 <details> 手风琴卡片，100% 支持搜索引擎索引） -->
+				<section class="faq-section" aria-labelledby="faq-heading">
+					<div class="faq-header">
+						<svg class="lucide lucide-md" aria-hidden="true">
+							<use href="#i-message-circle" />
+						</svg>
+						<h2 id="faq-heading" class="faq-title">常见问题</h2>
+					</div>
+
+					<div class="faq-card">
+						<details class="faq-item">
+							<summary class="faq-summary">
+								<svg class="lucide lucide-sm faq-chevron" aria-hidden="true">
+									<use href="#i-chevron-down" />
 								</svg>
-								<span>复制</span>
-							</div>
-						</div>
+								<span>天天下载支持哪些平台的无水印解析？</span>
+							</summary>
+							<p class="faq-answer">目前支持抖音（视频与图文）、小红书（视频与图集）、快手（视频与图集）、哔哩哔哩 B站（视频）以及今日头条（视频）的无水印解析与下载。</p>
+						</details>
 
-						<div class="content-wrap"
-							@click="copyText(parseResult.project ? parseResult.project.title : '', '内容')">
-							<div class="content-title">{{ parseResult.project ? parseResult.project.title : '' }}</div>
-						</div>
-
-						<div class="stats-row">
-							<div class="stat-item"
-								@click="showStatModal('点赞', parseResult.statistics ? parseResult.statistics.digg_count : 0)">
-								<div class="stat-label">{{ formatCount(parseResult.statistics ?
-									parseResult.statistics.digg_count : 0) }}</div>
-								<div class="stat-meta">
-									<svg class="icon-svg" width="13" height="13" color="#9b6ddb" viewBox="0 0 24 24">
-										<path
-											d="M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.58 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z" />
-									</svg>
-									<span class="stat-name">点赞</span>
-								</div>
-							</div>
-							<div class="stat-divider"></div>
-							<div class="stat-item"
-								@click="showStatModal('评论', parseResult.statistics ? parseResult.statistics.comment_count : 0)">
-								<div class="stat-label">{{ formatCount(parseResult.statistics ?
-									parseResult.statistics.comment_count : 0) }}</div>
-								<div class="stat-meta">
-									<svg class="icon-svg" width="13" height="13" color="#9b6ddb" viewBox="0 0 24 24">
-										<path
-											d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 9h12v2H6V9zm8 5H6v-2h8v2zm4-6H6V6h12v2z" />
-									</svg>
-									<span class="stat-name">评论</span>
-								</div>
-							</div>
-							<div class="stat-divider"></div>
-							<div class="stat-item"
-								@click="showStatModal('分享', parseResult.statistics ? parseResult.statistics.share_count : 0)">
-								<div class="stat-label">{{ formatCount(parseResult.statistics ?
-									parseResult.statistics.share_count : 0) }}</div>
-								<div class="stat-meta">
-									<svg class="icon-svg" width="13" height="13" color="#9b6ddb" viewBox="0 0 24 24">
-										<path
-											d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92 1.61 0 2.92-1.31 2.92-2.92s-1.31-2.92-2.92-2.92z" />
-									</svg>
-									<span class="stat-name">分享</span>
-								</div>
-							</div>
-							<div class="stat-divider"></div>
-							<div class="stat-item"
-								@click="showStatModal('收藏', parseResult.statistics ? parseResult.statistics.collect_count : 0)">
-								<div class="stat-label">{{ formatCount(parseResult.statistics ?
-									parseResult.statistics.collect_count : 0) }}</div>
-								<div class="stat-meta">
-									<svg class="icon-svg" width="13" height="13" color="#9b6ddb" viewBox="0 0 24 24">
-										<path
-											d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" />
-									</svg>
-									<span class="stat-name">收藏</span>
-								</div>
-							</div>
-						</div>
-					</div>
-
-					<!-- 视频模式 -->
-					<div v-if="parseResult.project && parseResult.project.type === 'video'">
-						<div class="section-header">
-							<span class="section-title">视频预览</span>
-							<div v-if="parseResult.platform" class="platform-source">
-								<span class="platform-source-text">来自</span>
-								<span class="platform-source-logo" v-html="svgLogos[parseResult.platform]"></span>
-							</div>
-						</div>
-						<div class="video-card">
-							<video class="video-player" :src="videoProxySrc"
-								:poster="parseResult.project ? parseResult.project.cover : ''" preload="metadata"
-								referrerpolicy="no-referrer" controls playsinline></video>
-						</div>
-					</div>
-
-					<!-- 图集模式 -->
-					<div v-else>
-						<div class="stats-bar">
-							<div class="stats-left">
-								<span class="stats-number">{{ imageList.length }}</span>
-								<span class="stats-label">张图片已解析</span>
-								<div v-if="parseResult.platform" class="platform-source">
-									<span class="platform-source-text">来自</span>
-									<span class="platform-source-logo" v-html="svgLogos[parseResult.platform]"></span>
-								</div>
-							</div>
-							<div class="btn-select-all" @click="toggleSelectAll">
-								<svg class="icon-svg" width="18" height="18" viewBox="0 0 24 24">
-									<path
-										d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
+						<details class="faq-item">
+							<summary class="faq-summary">
+								<svg class="lucide lucide-sm faq-chevron" aria-hidden="true">
+									<use href="#i-chevron-down" />
 								</svg>
-								<span>{{ allSelected ? '取消全选' : '全选' }}</span>
-							</div>
-						</div>
+								<span>天天下载是否收费或需要注册登录？</span>
+							</summary>
+							<p class="faq-answer">完全免费，无需注册或登录账号，复制分享链接即可直接在线解析下载。</p>
+						</details>
 
-						<div class="image-grid">
-							<div v-for="item in imageList" :key="item.id" class="image-card">
-								<img class="image-content" :src="item.url" @click="previewImage(item.url)"
-									alt="preview" />
-								<div class="select-badge" :class="{ selected: item.selected }"
-									@click.stop="toggleImageSelect(item.id)">
-									<svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24">
-										<path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" />
-									</svg>
-								</div>
-							</div>
-						</div>
+						<details class="faq-item">
+							<summary class="faq-summary">
+								<svg class="lucide lucide-sm faq-chevron" aria-hidden="true">
+									<use href="#i-chevron-down" />
+								</svg>
+								<span>支持电脑端和手机浏览器使用吗？</span>
+							</summary>
+							<p class="faq-answer">支持，兼容电脑浏览器、iOS Safari、Android 浏览器及微信内置浏览器的在线预览与下载。</p>
+						</details>
 					</div>
-				</div>
-
-				<!-- ── 3. 历史记录页 (pages/records/records) ── -->
-				<div v-if="currentPage === 'records'">
-					<div v-if="isRecordsLoading && records.length === 0" class="records-list">
-						<div v-for="n in 4" :key="n" class="skeleton-card"></div>
-					</div>
-
-					<div v-else-if="records.length === 0" class="empty-state">
-						<div class="custom-empty-desc">{{ recordsLoadError ? '加载失败，请重试' : '暂无解析记录' }}</div>
-						<button v-if="recordsLoadError" class="btn-retry" @click="fetchRecords({ reset: true })">重新加载</button>
-					</div>
-
-					<div v-else class="records-list">
-						<div v-for="item in records" :key="item.id" class="record-card" @click="reParse(item.url)">
-							<div class="record-header">
-								<div class="platform-info">
-									<span class="platform-logo" v-html="svgLogos[item.platform]"></span>
-									<span class="platform-name">{{ item.platform_name || formatPlatformName(item.platform) }}</span>
-								</div>
-								<div class="media-type">
-									<svg class="icon-svg" width="14" height="14" color="#702ae1" viewBox="0 0 24 24">
-										<path
-											d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z" />
-									</svg>
-									<span class="media-type-text">{{ item.media_type === 'video' ? '视频' : '图文' }}</span>
-								</div>
-							</div>
-							<div class="record-body">
-								<div class="record-title">{{ item.title || '无标题' }}</div>
-							</div>
-							<div class="record-footer">
-								<span class="record-time">{{ formatTime(item.created_at) }}</span>
-								<div class="btn-reparse">重新解析</div>
-							</div>
-						</div>
-
-						<div ref="recordsSentinelRef" class="records-load-more">
-							<span v-if="isRecordsLoadingMore">加载中...</span>
-							<button v-else-if="recordsLoadError" class="btn-retry" @click="fetchRecords({ reset: false })">加载失败，点击重试</button>
-							<button v-else-if="recordsHasMore" class="btn-retry" @click="fetchRecords({ reset: false })">加载更多</button>
-							<span v-else>— 没有更多记录了 —</span>
-						</div>
-					</div>
-				</div>
+				</section>
 			</div>
 
-			<!-- 底部悬浮分享栏 (仅在首页 1:1 DouMP) -->
-			<div v-if="currentPage === 'index'" class="share-cta">
-				<div class="share-cta-left">
-					<div class="share-icon-wrap">
-						<svg class="icon-svg" width="22" height="22" viewBox="0 0 24 24">
-							<path
-								d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92 1.61 0 2.92-1.31 2.92-2.92s-1.31-2.92-2.92-2.92z" />
-						</svg>
+			<!-- ── 2. 详情页（1:1 对齐 DouMP，原生 JS 渲染） ── -->
+			<div id="view-detail" hidden>
+				<section class="author-card" aria-label="作者与作品信息">
+					<div class="glow-accent" aria-hidden="true"></div>
+					<div class="author-header">
+						<button id="detail-avatar-btn" type="button" class="avatar-wrap" aria-label="预览作者头像">
+							<img id="detail-avatar" class="avatar" src="" alt="作者头像" width="56" height="56" />
+						</button>
+						<div class="author-info">
+							<button id="detail-author-name" type="button" class="author-name"></button>
+							<button id="detail-author-id" type="button" class="author-meta"></button>
+						</div>
+						<button id="btn-copy-author" type="button" class="btn-copy">
+							<svg class="lucide lucide-sm" aria-hidden="true">
+								<use href="#i-copy" />
+							</svg>
+							<span>复制文案</span>
+						</button>
 					</div>
-					<div class="share-text-wrap">
-						<span class="share-title">分享给好友</span>
-						<span class="share-desc">好用的工具，值得与朋友共享</span>
-					</div>
-				</div>
-				<button class="btn-share" @click="shareApp">立即分享</button>
-			</div>
 
-			<!-- 详情页底部固定按钮 (仅在详情页) -->
-			<div v-if="currentPage === 'detail' && parseResult" class="bottom-action">
-				<div class="bottom-action-inner">
-					<button class="btn-action-share" @click="shareApp">
-						<svg class="icon-svg" width="18" height="18" color="#702ae1" viewBox="0 0 24 24">
-							<path
-								d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92 1.61 0 2.92-1.31 2.92-2.92s-1.31-2.92-2.92-2.92z" />
-						</svg>
-						<span>分享</span>
+					<button id="detail-title-btn" type="button" class="content-wrap">
+						<div id="detail-title" class="content-title"></div>
 					</button>
 
-					<div v-if="parseResult.project && parseResult.project.type === 'video'"
-						class="btn-action-download"
-						:class="{ downloading: videoDownloadState.downloading }"
-						@click="downloadVideo">
-						<div v-if="videoDownloadState.downloading && videoDownloadState.progress > 0"
-							class="btn-download-progress-bar"
-							:style="{ width: videoDownloadState.progress + '%' }"></div>
-						<span class="btn-download-content">
-							<svg class="icon-svg" width="18" height="18" viewBox="0 0 24 24">
-								<path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />
+					<div class="stats-row">
+						<button type="button" class="stat-item" data-stat-key="digg_count" data-stat-label="点赞">
+							<span id="stat-digg" class="stat-label">0</span>
+							<span class="stat-meta">
+								<svg class="lucide lucide-sm" aria-hidden="true">
+									<use href="#i-thumbs-up" />
+								</svg>
+								<span class="stat-name">点赞</span>
+							</span>
+						</button>
+						<div class="stat-divider" aria-hidden="true"></div>
+						<button type="button" class="stat-item" data-stat-key="comment_count" data-stat-label="评论">
+							<span id="stat-comment" class="stat-label">0</span>
+							<span class="stat-meta">
+								<svg class="lucide lucide-sm" aria-hidden="true">
+									<use href="#i-message-circle" />
+								</svg>
+								<span class="stat-name">评论</span>
+							</span>
+						</button>
+						<div class="stat-divider" aria-hidden="true"></div>
+						<button type="button" class="stat-item" data-stat-key="share_count" data-stat-label="分享">
+							<span id="stat-share" class="stat-label">0</span>
+							<span class="stat-meta">
+								<svg class="lucide lucide-sm" aria-hidden="true">
+									<use href="#i-share-2" />
+								</svg>
+								<span class="stat-name">分享</span>
+							</span>
+						</button>
+						<div class="stat-divider" aria-hidden="true"></div>
+						<button type="button" class="stat-item" data-stat-key="collect_count" data-stat-label="收藏">
+							<span id="stat-collect" class="stat-label">0</span>
+							<span class="stat-meta">
+								<svg class="lucide lucide-sm" aria-hidden="true">
+									<use href="#i-star" />
+								</svg>
+								<span class="stat-name">收藏</span>
+							</span>
+						</button>
+					</div>
+				</section>
+
+				<!-- 视频预览区（1:1 补齐保存封面） -->
+				<section id="detail-video-section" aria-label="视频预览" hidden>
+					<div class="section-header">
+						<div class="section-header-left">
+							<h2 class="section-title">视频预览</h2>
+							<div id="video-platform-source" class="platform-source" hidden>
+								<span class="platform-source-text">来自</span>
+								<img id="video-platform-icon" class="platform-logo platform-logo-sm" src="" alt=""
+									width="16" height="16" />
+							</div>
+						</div>
+						<button id="btn-save-cover" type="button" class="btn-save-cover" hidden>
+							<svg class="lucide lucide-sm" aria-hidden="true">
+								<use href="#i-image" />
 							</svg>
-							<span>{{ videoDownloadState.downloading ? videoDownloadState.statusText : '下载视频' }}</span>
-						</span>
+							<span id="btn-save-cover-text">保存封面</span>
+						</button>
 					</div>
-					<div v-else class="btn-action-download"
-						:class="{ downloading: imageDownloadState.downloading }"
-						@click="downloadImages">
-						<div v-if="imageDownloadState.downloading && imageDownloadState.progress > 0"
-							class="btn-download-progress-bar"
-							:style="{ width: imageDownloadState.progress + '%' }"></div>
-						<span class="btn-download-content">
-							<svg class="icon-svg" width="18" height="18" viewBox="0 0 24 24">
-								<path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />
+					<div class="video-card">
+						<video id="detail-video-player" class="video-player" preload="metadata"
+							referrerpolicy="no-referrer" controls playsinline></video>
+					</div>
+				</section>
+
+				<!-- 图集预览区 -->
+				<section id="detail-image-section" aria-label="图集预览" hidden>
+					<div class="stats-bar">
+						<div class="stats-left">
+							<span id="detail-image-count" class="stats-number">0</span>
+							<span class="stats-label">张图片已解析</span>
+							<div id="image-platform-source" class="platform-source" hidden>
+								<span class="platform-source-text">来自</span>
+								<img id="image-platform-icon" class="platform-logo platform-logo-sm" src="" alt=""
+									width="16" height="16" />
+							</div>
+						</div>
+						<button id="btn-select-all" type="button" class="btn-select-all">
+							<svg class="lucide lucide-md" aria-hidden="true">
+								<use href="#i-circle-check" />
 							</svg>
-							<span>{{ imageDownloadState.downloading ? imageDownloadState.statusText : `下载图片 (${selectedCount})` }}</span>
-						</span>
+							<span id="btn-select-all-text">取消全选</span>
+						</button>
 					</div>
-				</div>
-			</main>
 
-			<!-- 工具说明弹窗 Modal -->
-			<div v-if="dialogVisible" class="modal-overlay" @click.self="dialogVisible = false">
-				<div class="modal-box">
-					<div class="modal-title">工具说明</div>
-					<div class="modal-content">
-						<p>支持解析抖音、快手、小红书、B站、今日头条等平台的视频/图文链接，无水印下载。</p>
-						<p>本工具永久免费使用，无任何隐藏收费，也不提供付费解锁功能。如遇索要费用的行为，请勿相信。</p>
-						<p>我们仅将您粘贴的链接发送至解析服务器获取下载地址，不会收集、存储您的任何个人信息。解析服务器不保留任何请求日志。</p>
-						<p>如有问题或建议，请联系 youhuabujianye@gmail.com</p>
-					</div>
-					<button class="modal-btn-confirm" @click="dialogVisible = false">关闭</button>
-				</div>
+					<div id="detail-image-grid" class="image-grid"></div>
+				</section>
 			</div>
 
-			<!-- 数值弹窗 Modal -->
-			<div v-if="statModal.visible" class="modal-overlay" @click.self="statModal.visible = false">
-				<div class="modal-box">
-					<div class="modal-title">{{ statModal.title }}</div>
-					<div class="modal-content" style="text-align: center; font-size: 16px; font-weight: bold;">
-						{{ statModal.value }} 次
-					</div>
-					<button class="modal-btn-confirm" @click="statModal.visible = false">知道了</button>
+			<!-- ── 3. 历史记录页（1:1 对齐 DouMP） ── -->
+			<div id="view-records" hidden>
+				<div id="records-skeleton" class="records-list" aria-busy="true" hidden>
+					<div class="skeleton-card"></div>
+					<div class="skeleton-card"></div>
+					<div class="skeleton-card"></div>
+					<div class="skeleton-card"></div>
+				</div>
+
+				<div id="records-empty" class="empty-state" hidden>
+					<svg class="lucide empty-icon" aria-hidden="true">
+						<use href="#i-inbox" />
+					</svg>
+					<p id="records-empty-desc" class="custom-empty-desc">暂无解析记录</p>
+					<button id="btn-records-retry" type="button" class="btn-retry" hidden>重新加载</button>
+				</div>
+
+				<div id="records-list" class="records-list" hidden></div>
+
+				<div id="records-sentinel" class="records-load-more" hidden>
+					<span id="records-more-loading" hidden>正在加载更多...</span>
+					<button id="btn-records-more-retry" type="button" class="btn-retry" hidden>加载失败，点击重试</button>
+					<button id="btn-records-more" type="button" class="btn-retry" hidden>上拉或点击加载更多</button>
+					<span id="records-no-more" hidden>— 没有更多记录了 —</span>
 				</div>
 			</div>
+		</main>
 
-			<!-- 通用信息弹窗 Modal (1:1 来自 DouMP wx.showModal) -->
-			<div v-if="infoModal.visible" class="modal-overlay" @click.self="infoModal.visible = false">
-				<div class="modal-box">
-					<div class="modal-title">{{ infoModal.title }}</div>
-					<div class="modal-content"
-						style="text-align: center; font-size: 15px; line-height: 1.6; white-space: pre-line;">
-						{{ infoModal.content }}
-					</div>
-					<button class="modal-btn-confirm" @click="infoModal.visible = false">{{ infoModal.confirmText
-						}}</button>
-				</div>
-			</div>
+		<!-- 极简页脚（纯 SSR 直出，仅首页展示） -->
+		<footer id="site-footer" class="site-footer">
+			<p class="site-footer-title">天天下载 · 免费多平台无水印视频与图集解析工具</p>
+			<p class="site-footer-desc">支持抖音、小红书、快手、哔哩哔哩（B站）、今日头条原画直出，无需登录、永久免费</p>
+			<noscript>
+				<p class="site-footer-noscript">提示：请开启浏览器 JavaScript 以使用在线解析与一键下载功能。</p>
+			</noscript>
+		</footer>
 
-			<!-- Lightbox 预览弹窗 -->
-			<div v-if="lightbox.visible" class="lightbox-overlay" @click="lightbox.visible = false">
-				<img class="lightbox-img" :src="lightbox.url" alt="preview" />
-			</div>
-
-			<!-- Toast 提示 -->
-			<div v-if="toast.visible" class="toast-box">
-				{{ toast.message }}
+		<!-- 详情页底部固定下载栏 -->
+		<div id="detail-bottom-action" class="bottom-action" hidden>
+			<div class="bottom-action-inner">
+				<button id="btn-download-primary" type="button" class="btn-action-download">
+					<span id="download-progress-bar" class="btn-download-progress-bar" hidden></span>
+					<span class="btn-download-content">
+						<svg class="lucide lucide-md" aria-hidden="true">
+							<use href="#i-download" />
+						</svg>
+						<span id="btn-download-text">下载视频</span>
+					</span>
+				</button>
 			</div>
 		</div>
+
+		<!-- 统一原生信息弹窗（原生 <dialog>，支持 Esc、焦点管理、防背景滚动穿透） -->
+		<dialog id="info-dialog" class="native-modal" closedby="any" aria-labelledby="info-dialog-title">
+			<h2 id="info-dialog-title" class="modal-title"></h2>
+			<div id="info-dialog-content" class="modal-content"></div>
+			<form method="dialog">
+				<button id="info-dialog-confirm" type="submit" class="modal-btn-confirm" autofocus>确定</button>
+			</form>
+		</dialog>
+
+		<!-- 原生图片预览 Lightbox -->
+		<dialog id="lightbox-dialog" class="native-lightbox" closedby="any" aria-label="图片大图预览">
+			<div class="lightbox-body">
+				<img id="lightbox-img" class="lightbox-img" src="" alt="大图预览" />
+				<form method="dialog">
+					<button type="submit" class="lightbox-close" aria-label="关闭预览" autofocus>
+						<svg class="lucide lucide-md" aria-hidden="true">
+							<use href="#i-x" />
+						</svg>
+					</button>
+				</form>
+			</div>
+		</dialog>
+
+		<!-- Toast 提示 -->
+		<div id="toast-box" class="toast-box" role="status" aria-live="polite" hidden></div>
 	</div>
 
-	<!-- SEO 静态语义化说明与常见问题区（脱离 Vue 渲染，确保百度/Google/Bing 等爬虫零 JS 即可抓取完整内容且与 JSON-LD FAQPage 一致） -->
-	<footer class="seo-footer">
-		<h2>天天下载 — 免费多平台无水印视频与图集解析工具</h2>
-		<p>支持抖音去水印视频与图文下载、小红书无水印视频与高清图集提取、快手原画无水印解析、哔哩哔哩（B站）高清视频提取、今日头条高清视频直链下载。无需登录注册，复制分享口令或链接即可在线极速解析。</p>
-		<section class="seo-faq-list" aria-label="常见问题">
-			<div class="seo-faq-item">
-				<h3>天天下载支持哪些平台的无水印解析？</h3>
-				<p>目前支持抖音（视频与图文）、小红书（视频与图集）、快手（视频与图集）、哔哩哔哩 B站（视频）以及今日头条（视频）的无水印解析与下载。</p>
-			</div>
-			<div class="seo-faq-item">
-				<h3>天天下载是否收费或需要注册登录？</h3>
-				<p>完全免费，无需注册或登录账号，复制分享链接即可直接在线解析下载。</p>
-			</div>
-			<div class="seo-faq-item">
-				<h3>支持电脑端和手机浏览器使用吗？</h3>
-				<p>支持，兼容电脑浏览器、iOS Safari、Android 浏览器及微信内置浏览器的在线预览与下载。</p>
-			</div>
-		</section>
-		<noscript>
-			<p>提示：请开启浏览器 JavaScript 以使用在线解析与一键下载功能。</p>
-		</noscript>
-	</footer>
-
-	<!-- Vue 3 CDN (Production Build) -->
-	<script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.prod.js"></script>
-	<script>
-		if (typeof Vue === 'undefined') {
-			document.write('<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"><\/script>');
-		}
-	</script>
-	<script>
-		// 平台 SVG Logos (1:1 来自 DouMP)
-		const svgLogos = {
-			douyin: `<svg class="platform-logo" viewBox="0 0 1024 1024"><path d="M0 0m184.32 0l655.36 0q184.32 0 184.32 184.32l0 655.36q0 184.32-184.32 184.32l-655.36 0q-184.32 0-184.32-184.32l0-655.36q0-184.32 184.32-184.32Z" fill="#111111"></path><path d="M204.27776 670.59712a246.25152 246.25152 0 0 1 245.97504-245.97504v147.57888a98.49856 98.49856 0 0 0-98.38592 98.38592c0 48.34304 26.14272 100.352 83.54816 100.352 3.81952 0 93.55264-0.88064 93.55264-77.19936V134.35904h157.26592a133.31456 133.31456 0 0 0 133.12 132.99712l-0.13312 147.31264a273.152 273.152 0 0 1-142.62272-38.912l-0.06144 317.98272c0 146.00192-124.24192 224.77824-241.14176 224.77824-131.74784 0.03072-231.1168-106.56768-231.1168-247.92064z" fill="#FF4040"></path><path d="M164.92544 631.23456a246.25152 246.25152 0 0 1 245.97504-245.97504v147.57888a98.49856 98.49856 0 0 0-98.38592 98.38592c0 48.34304 26.14272 100.352 83.54816 100.352 3.81952 0 93.55264-0.88064 93.55264-77.19936V94.99648h157.26592a133.31456 133.31456 0 0 0 133.12 132.99712l-0.13312 147.31264a273.152 273.152 0 0 1-142.62272-38.912l-0.06144 317.98272c0 146.00192-124.24192 224.77824-241.14176 224.77824-131.74784 0.03072-231.1168-106.56768-231.1168-247.92064z" fill="#00F5FF"></path><path d="M410.91072 427.58144c-158.8224 20.15232-284.44672 222.72-154.112 405.00224 120.40192 98.47808 373.68832 41.20576 380.70272-171.85792l-0.17408-324.1472a280.7296 280.7296 0 0 0 142.88896 38.62528V261.2224a144.98816 144.98816 0 0 1-72.8064-54.82496 135.23968 135.23968 0 0 1-54.70208-72.45824h-123.66848l-0.08192 561.41824c-0.11264 78.46912-130.9696 106.41408-164.18816 30.2592-83.18976-39.77216-64.37888-190.9248 46.31552-192.57344z" fill="#FFFFFF"></path></svg>`,
-			kuaishou: `<svg class="platform-logo" viewBox="0 0 1024 1024"><path d="M0 0m184.32 0l655.36 0q184.32 0 184.32 184.32l0 655.36q0 184.32-184.32 184.32l-655.36 0q-184.32 0-184.32-184.32l0-655.36q0-184.32 184.32-184.32Z" fill="#FF6734"></path><path d="M716.8 225.28a81.92 81.92 0 1 0 81.92 81.92 82.01216 82.01216 0 0 0-81.92-81.92m0-71.68a153.6 153.6 0 1 1-153.6 153.6 153.6 153.6 0 0 1 153.6-153.6z" fill="#FFFFFF"></path><path d="M450.56 163.84a112.64 112.64 0 1 0 112.64 112.64 112.76288 112.76288 0 0 0-112.64-112.64m0-71.68a184.32 184.32 0 1 1-184.32 184.32 184.32 184.32 0 0 1 184.32-184.32z" fill="#FFFFFF"></path><path d="M532.48 563.2a81.92 81.92 0 0 0-81.92 81.92v92.16a81.92 81.92 0 0 0 81.92 81.92h194.56a81.92 81.92 0 0 0 81.92-81.92v-92.16a81.92 81.92 0 0 0-81.92-81.92h-194.56m0-71.68h194.56a153.77408 153.77408 0 0 1 153.6 153.6v92.16a153.77408 153.77408 0 0 1-153.6 153.6h-194.56a153.77408 153.77408 0 0 1-153.6-153.6v-92.16a153.77408 153.77408 0 0 1 153.6-153.6z" fill="#FFFFFF"></path><path d="M373.44256 691.2a20.28544 20.28544 0 0 0-10.32192-17.77664l-117.44256-67.11296a20.48 20.48 0 0 0-30.63808 17.77664v134.22592a20.48 20.48 0 0 0 30.63808 17.77664l117.44256-67.11296a20.28544 20.28544 0 0 0 10.32192-17.77664m71.68 0a92.3648 92.3648 0 0 1-46.4384 80.01536l-117.44256 67.11296A92.16 92.16 0 0 1 143.36 758.31296v-134.22592a92.16 92.16 0 0 1 137.8816-80.01536l117.44256 67.11296a92.3648 92.3648 0 0 1 46.4384 80.01536z" fill="#FFFFFF"></path></svg>`,
-			xiaohongshu: `<svg class="platform-logo" viewBox="0 0 1024 1024"><path d="M0 0m170.666667 0l682.666666 0q170.666667 0 170.666667 170.666667l0 682.666666q0 170.666667-170.666667 170.666667l-682.666666 0q-170.666667 0-170.666667-170.666667l0-682.666666q0-170.666667 170.666667-170.666667Z" fill="#FF2E4D"></path><path d="M229.248 452.992H181.632C185.813333 514.858667 170.666667 561.877333 170.666667 561.877333l25.6 46.506667c33.536-14.336 32.981333-155.434667 32.981333-155.434667v0.042667z m106.496 0s-0.853333 141.098667 32.981333 155.392l25.6-46.506667s-15.104-47.018667-11.008-108.928H335.744v0.042667z m-76.8 141.653333h-29.696c0 35.2 29.44 38.229333 29.44 38.229334h15.104c30.293333 0 31.658667-34.645333 31.658667-34.645334V391.082667h-46.506667v203.562666z m159.829333-99.029333h30.805334l-23.637334 48.128s-13.738667 26.965333 8.234667 28.074667h51.456l20.608-37.12h-25.6c-3.242667 0-5.461333-3.626667-3.84-6.4l38.229333-75.093334h-44.544l-2.730666 5.546667h-2.773334c-3.285333 0-5.504-3.584-3.84-6.357333l31.914667-61.312h-44.586667l-37.973333 76.458666s-13.738667 27.264 8.277333 28.074667z m6.613334 91.008s-5.76 0.597333-9.386667-3.285333l-23.04 44.330666s3.84 5.205333 11.52 5.205334h57.173333l24.533334-46.208H425.386667z" fill="#FFFFFF"></path><path d="M597.845333 452.992h29.44V405.674667h-105.088v47.317333h29.994667v135.296H508.16l-22.272 44.586667h156.501333v-44.586667h-44.544v-135.296z m210.389334 34.901333h-5.461334v-30.506666a51.712 51.712 0 0 0-51.712-51.712h-17.92v-14.592h-45.312V405.333333h-28.629333v46.208h28.629333v36.010667h-45.397333v46.506667h45.397333v98.730666h45.354667v-98.773333h62.421333c6.101333 0 11.050667 4.992 11.050667 11.008v48.725333h-43.178667a38.997333 38.997333 0 0 0 39.04 39.04h11.818667a38.954667 38.954667 0 0 0 39.04-39.04v-61.056a45.226667 45.226667 0 0 0-45.098667-44.842666z m-75.093334-36.010666h16.256a7.04 7.04 0 0 1 7.168 7.125333v28.885333h-23.424v-36.010666z" fill="#FFFFFF"></path><path d="M852.309333 428.202667a22.698667 22.698667 0 0 0-22.613333-22.528 22.656 22.656 0 0 0-22.528 22.528v22.570666h22.570667a22.528 22.528 0 0 0 22.570666-22.570666z" fill="#FFFFFF"></path></svg>`,
-			bilibili: `<svg class="platform-logo" viewBox="0 0 1024 1024"><path d="M0 0m184.32 0l655.36 0q184.32 0 184.32 184.32l0 655.36q0 184.32-184.32 184.32l-655.36 0q-184.32 0-184.32-184.32l0-655.36q0-184.32 184.32-184.32Z" fill="#EC5D85"></path><path d="M512 241.96096h52.224l65.06496-96.31744c49.63328-50.31936 89.64096 0.43008 63.85664 45.71136l-34.31424 51.5072c257.64864 5.02784 257.64864 43.008 257.64864 325.03808 0 325.94944 0 336.46592-404.48 336.46592S107.52 893.8496 107.52 567.90016c0-277.69856 0-318.80192 253.14304-324.95616l-39.43424-58.368c-31.26272-54.90688 37.33504-90.40896 64.68608-42.37312l60.416 99.80928c18.18624-0.0512 41.18528-0.0512 65.66912-0.0512z" fill="#EF85A7"></path><path d="M512 338.5856c332.8 0 332.8 0 332.8 240.64s0 248.39168-332.8 248.39168-332.8-7.75168-332.8-248.39168 0-240.64 332.8-240.64z" fill="#EC5D85"></path><path d="M281.6 558.08a30.72 30.72 0 0 1-27.47392-16.97792 30.72 30.72 0 0 1 13.73184-41.216l122.88-61.44a30.72 30.72 0 0 1 41.216 13.74208 30.72 30.72 0 0 1-13.74208 41.216l-122.88 61.44a30.59712 30.59712 0 0 1-13.73184 3.23584zM752.64 558.08a30.60736 30.60736 0 0 1-12.8512-2.83648l-133.12-61.44a30.72 30.72 0 0 1-15.04256-40.7552 30.72 30.72 0 0 1 40.76544-15.02208l133.12 61.44A30.72 30.72 0 0 1 752.64 558.08zM454.656 666.88a15.36 15.36 0 0 1-12.288-6.1952 15.36 15.36 0 0 1 3.072-21.49376l68.5056-50.91328 50.35008 52.62336a15.36 15.36 0 0 1-22.20032 21.23776l-31.5904-33.024-46.71488 34.72384a15.28832 15.28832 0 0 1-9.13408 3.04128z" fill="#EF85A7"></path><path d="M65.536 369.31584c15.03232 101.90848 32.84992 147.17952 44.544 355.328 14.63296 2.18112 177.70496 10.04544 204.05248-74.62912a16.14848 16.14848 0 0 0 1.64864-10.87488c-30.60736-80.3328-169.216-60.416-169.216-60.416s-10.36288-146.50368-11.49952-238.83776zM362.25024 383.03744l34.816 303.17568h34.64192L405.23776 381.1328zM309.52448 536.28928h45.48608l16.09728 158.6176-31.82592 1.85344zM446.86336 542.98624h45.80352V705.3312h-33.87392zM296.6016 457.97376h21.39136l5.2736 58.99264-18.91328 2.26304zM326.99392 457.97376h21.39136l2.53952 55.808-17.408 1.61792zM470.62016 459.88864h19.456v62.27968h-19.456zM440.23808 459.88864h22.20032v62.27968h-16.62976z" fill="#FFFFFF"></path><path d="M243.56864 645.51936a275.456 275.456 0 0 1-28.4672 23.74656 242.688 242.688 0 0 1-29.53216 17.52064 2.70336 2.70336 0 0 1-4.4032-1.95584 258.60096 258.60096 0 0 1-5.12-29.57312c-1.41312-12.1856-1.95584-25.68192-2.16064-36.36224 0-0.3072 0-2.5088 3.01056-1.90464a245.92384 245.92384 0 0 1 34.22208 9.5744 257.024 257.024 0 0 1 32.3584 15.17568c0.52224 0.256 2.51904 1.4848 0.09216 3.77856z" fill="#EB5480"></path><path d="M513.29024 369.31584c15.03232 101.90848 32.84992 147.17952 44.544 355.328 14.63296 2.18112 177.70496 10.04544 204.05248-74.62912a16.14848 16.14848 0 0 0 1.64864-10.87488c-30.60736-80.3328-169.216-60.416-169.216-60.416s-10.36288-146.50368-11.49952-238.83776zM810.00448 383.03744l34.816 303.17568h34.64192L852.992 381.1328zM757.27872 536.28928h45.48608l16.09728 158.6176-31.82592 1.85344zM894.6176 542.98624h45.80352V705.3312H906.5472zM744.35584 457.97376h21.39136l5.2736 58.99264-18.91328 2.26304zM774.74816 457.97376h21.39136l2.53952 55.808-17.408 1.61792zM918.3744 459.88864h19.456v62.27968h-19.456zM887.99232 459.88864h22.20032v62.27968h-16.62976z" fill="#FFFFFF"></path><path d="M691.32288 645.51936a275.456 275.456 0 0 1-28.4672 23.74656 242.688 242.688 0 0 1-29.53216 17.52064 2.70336 2.70336 0 0 1-4.4032-1.95584 258.60096 258.60096 0 0 1-5.12-29.57312c-1.41312-12.1856-1.95584-25.68192-2.16064-36.36224 0-0.3072 0-2.5088 3.01056-1.90464a245.92384 245.92384 0 0 1 34.22208 9.5744 257.024 257.024 0 0 1 32.3584 15.17568c0.52224 0.256 2.51904 1.4848 0.09216 3.77856z" fill="#EB5480"></path></svg>`,
-			toutiao: `<svg class="platform-logo" viewBox="0 0 1024 1024"><path d="M182.111 3.815H841.89a178.296 178.296 0 0 1 178.296 178.296V841.89a178.296 178.296 0 0 1-178.296 178.296H182.11A178.296 178.296 0 0 1 3.815 841.89V182.11A178.296 178.296 0 0 1 182.11 3.815z" fill="#FFFFFF"></path><path d="M841.889 1024H182.11A182.413 182.413 0 0 1 0 841.788V182.111A182.312 182.312 0 0 1 182.111 0H841.89A182.312 182.312 0 0 1 1024 182.111v659.677A182.413 182.413 0 0 1 841.889 1024zM182.11 7.73A174.582 174.582 0 0 0 7.731 182.111v659.677a174.582 174.582 0 0 0 174.38 174.482H841.89a174.582 174.582 0 0 0 174.38-174.482V182.111A174.582 174.582 0 0 0 841.89 7.731z" fill="#DBDCDC"></path><path d="M0 220.26V841.89c0 5.32 0 10.641 0.803 15.862L1024 799.824V182.111c0-5.32 0-10.641-0.703-15.862z" fill="#E62318"></path><path d="M915.275 578.158v-48.59l-153.399 8.735v-24.396l-73.989 4.217v24.395l-153.4 8.734v48.49l153.4-8.634v106.918l73.99-4.217V586.893l153.398-8.735z" fill="#FFFFFF"></path><path d="M534.387 488.609v48.489l52.706-3.012v-0.1l135.931-66.962 138.943 51.2v0.201l53.308-3.112v-48.49l-35.539 2.008L787.978 435l121.575-59.834v-84.028l-73.99 4.217L665.4 304.99v-0.1l-59.03-28.11-75.395 119.768 62.544 22.689 40.258-63.95 201.788-11.445v11.746l-112.64 55.416-87.442-32.225-29.515 45.076 52.003 19.175-88.546 43.57-35.037 2.008zM875.32 594.723l-73.989 4.116 54.011 89.65 73.889-4.116-53.91-89.65zM534.69 706.861l73.989-4.116 49.292-95.573-73.989 4.216-49.292 95.473zM358.902 598.036l58.529 114.849 81.92-4.217-58.529-114.748-81.92 4.116z m-76.9-84.028l-59.834-75.395-81.619 4.618 59.733 75.294 81.72-4.517z m0-94.168l-59.834-75.294-81.619 4.518 59.733 75.394 81.72-4.618z" fill="#FFFFFF"></path><path d="M352.477 584.684l136.634-7.73v-48.49l-90.755 5.12V320.151l-73.989 4.116V537.8l-216.044 12.348v48.49l150.287-8.534-66.56 87.642-81.719 4.719v48.49l137.136-7.932v-0.2l105.01-138.14z" fill="#FFFFFF"></path></svg>`
-		};
-
-		function initApp() {
-			const { createApp, ref, computed, onMounted, onUnmounted, watch, nextTick } = Vue;
-
-			const app = createApp({
-				setup() {
-					const isLoaded = ref(false);
-					const currentPage = ref('index');
-					const shareText = ref('');
-					const isLoading = ref(false);
-					const dialogVisible = ref(false);
-					const parseResult = ref(null);
-					const textareaRef = ref(null);
-					const imageList = ref([]);
-					const allSelected = ref(true);
-
-					// 记录（分页 + 上拉加载）
-					const RECORDS_PAGE_SIZE = 20;
-					const records = ref([]);
-					const isRecordsLoading = ref(false);
-					const isRecordsLoadingMore = ref(false);
-					const recordsHasMore = ref(true);
-					const recordsLoadError = ref(false);
-					const recordsPage = ref(1);
-					const recordsSentinelRef = ref(null);
-					let recordsReqSeq = 0;
-					let recordsObserver = null;
-
-					// Modal 与 Lightbox & Toast
-					const statModal = ref({ visible: false, title: '', value: '' });
-					const infoModal = ref({ visible: false, title: '', content: '', confirmText: '确定' });
-					const lightbox = ref({ visible: false, url: '' });
-					const toast = ref({ visible: false, message: '' });
-					const videoDownloadState = ref({
-						downloading: false,
-						progress: 0,
-						statusText: ''
-					});
-					const imageDownloadState = ref({
-						downloading: false,
-						progress: 0,
-						statusText: ''
-					});
-
-					const showInfoModal = (title, content, confirmText = '确定') => {
-						infoModal.value = {
-							visible: true,
-							title: title || '提示',
-							content: content || '',
-							confirmText: confirmText
-						};
-					};
-
-					// 从后端 /api/examples 接口动态拉取各平台示例并分组
-					const groupExamplesByPlatform = (list) => {
-						const map = {};
-						const groups = [];
-						(list || []).forEach(item => {
-							if (!map[item.platform]) {
-								map[item.platform] = {
-									platform: item.platform,
-									platformName: item.platformName || item.platform,
-									items: []
-								};
-								groups.push(map[item.platform]);
-							}
-							map[item.platform].items.push({
-								type: item.type,
-								shortLabel: item.type === 'image' ? '图片' : '视频',
-								label: item.label,
-								text: item.text
-							});
-						});
-						return groups;
-					};
-
-					const WORKER_BASE = 'https://download.vues.cn';
-					const exampleGroups = ref([]);
-
-					const fetchExamples = async () => {
-						try {
-							const res = await fetch('/api/examples');
-							const data = await res.json();
-							if (res.ok && data.success && Array.isArray(data.data) && data.data.length > 0) {
-								exampleGroups.value = groupExamplesByPlatform(data.data);
-							}
-						} catch (e) { }
-					};
-
-					// 获取或初始化 OpenID
-					const getOpenId = () => {
-						let id = localStorage.getItem('dou_openid');
-						if (!id) {
-							id = 'web_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
-							localStorage.setItem('dou_openid', id);
-						}
-						return id;
-					};
-
-					const showToast = (msg, duration = 2000) => {
-						toast.value.message = msg;
-						toast.value.visible = true;
-						setTimeout(() => {
-							toast.value.visible = false;
-						}, duration);
-					};
-
-					// 页面导航
-					const goToPage = (page) => {
-						currentPage.value = page;
-						window.location.hash = page;
-						if (page === 'records') {
-							fetchRecords();
-						}
-					};
-
-					// 原始视频直链
-					const rawVideoUrl = computed(() => {
-						if (parseResult.value?.project?.type === 'video') {
-							return parseResult.value.project?.url_list?.[0] || '';
-						}
-						return '';
-					});
-
-					// 视频播放 Src（优先按服务端 preview_use_proxy 决定是否走代理，兼容 B 站与中转调度域名）
-					const videoProxySrc = computed(() => {
-						if (!rawVideoUrl.value) return '';
-						const useProxy =
-							parseResult.value?.project?.preview_use_proxy !== undefined
-								? Boolean(parseResult.value.project.preview_use_proxy)
-								: parseResult.value?.platform === 'bilibili';
-						if (useProxy) {
-							return `${WORKER_BASE}/api/proxyFile?url=${encodeURIComponent(rawVideoUrl.value)}&mediaType=video`;
-						}
-						return rawVideoUrl.value;
-					});
-
-					// 已选图片数量
-					const selectedCount = computed(() => {
-						return imageList.value.filter(item => item.selected).length;
-					});
-
-					// 输入粘贴与清空 (1:1 匹配 DouMP)
-					const pasteInput = async () => {
-						try {
-							if (navigator.clipboard && navigator.clipboard.readText) {
-								const text = await navigator.clipboard.readText();
-								if (text) {
-									shareText.value = text;
-									parseVideo();
-									return;
-								}
-							}
-							showToast('获取剪贴板失败');
-						} catch (e) {
-							showToast('获取剪贴板失败');
-						}
-					};
-
-					const clearInput = () => {
-						if (!shareText.value.trim()) {
-							showToast('输入框已经是空的');
-							return;
-						}
-						shareText.value = '';
-					};
-
-					const useExample = (text) => {
-						if (!text) return;
-						shareText.value = text;
-						parseVideo();
-					};
-
-					// 执行解析 (1:1 匹配 DouMP 提示与弹窗)
-					const parseVideo = async () => {
-						const text = shareText.value.trim();
-						if (!text) {
-							showToast('请输入链接信息');
-							return;
-						}
-
-						isLoading.value = true;
-						const openid = getOpenId();
-
-						try {
-							const res = await fetch('/api/parse', {
-								method: 'POST',
-								headers: { 'Content-Type': 'application/json' },
-								body: JSON.stringify({ shareText: text, openid, direct: 1 })
-							});
-							const data = await res.json();
-
-							if (res.ok && data.success) {
-								parseResult.value = data.data;
-								// 图集初始化
-								if (data.data?.project?.url_list) {
-									imageList.value = data.data.project.url_list.map((url, idx) => ({
-										id: idx + 1,
-										url,
-										selected: true
-									}));
-									allSelected.value = true;
-								}
-								goToPage('detail');
-							} else if (!res.ok) {
-								const errMsg = data?.error || `服务器异常 (${res.status})，请稍后重试`;
-								showInfoModal('解析失败', errMsg);
-							} else {
-								showInfoModal('解析失败', data.error || '未知错误，请稍后重试');
-							}
-						} catch (err) {
-							showInfoModal('网络错误', '网络请求失败，请检查网络后重试');
-						} finally {
-							isLoading.value = false;
-						}
-					};
-
-					// 图集操作
-					const toggleSelectAll = () => {
-						allSelected.value = !allSelected.value;
-						imageList.value.forEach(item => item.selected = allSelected.value);
-					};
-
-					const toggleImageSelect = (id) => {
-						const item = imageList.value.find(img => img.id === id);
-						if (item) {
-							item.selected = !item.selected;
-						}
-						allSelected.value = imageList.value.every(img => img.selected);
-					};
-
-					const previewImage = (url) => {
-						if (!url) return;
-						lightbox.value.url = url;
-						lightbox.value.visible = true;
-					};
-
-					// 通用兼容级文本复制 (支持 HTTPS / HTTP / 各类浏览器)
-					const copyToClipboard = async (text) => {
-						if (!text) return false;
-						if (navigator.clipboard && window.isSecureContext) {
-							try {
-								await navigator.clipboard.writeText(String(text));
-								return true;
-							} catch (e) { }
-						}
-						try {
-							const textArea = document.createElement('textarea');
-							textArea.value = String(text);
-							textArea.style.position = 'fixed';
-							textArea.style.left = '-999999px';
-							textArea.style.top = '-999999px';
-							document.body.appendChild(textArea);
-							textArea.focus();
-							textArea.select();
-							const successful = document.execCommand('copy');
-							document.body.removeChild(textArea);
-							return successful;
-						} catch (err) {
-							return false;
-						}
-					};
-
-					// 文本复制
-					const copyText = async (text, label) => {
-						if (!text) return;
-						const ok = await copyToClipboard(text);
-						if (ok) {
-							showToast(`${label}已复制`);
-						} else {
-							showToast('复制失败');
-						}
-					};
-
-					const copyAuthorInfo = async () => {
-						if (!parseResult.value) return;
-						const text = `${parseResult.value.project?.title || ''}\n\n作者：${parseResult.value.author?.nickname} (${parseResult.value.author?.author_id})`;
-						const ok = await copyToClipboard(text);
-						if (ok) {
-							showToast('已复制作品信息');
-						} else {
-							showToast('复制失败');
-						}
-					};
-
-					const showStatModal = (title, value) => {
-						statModal.value = {
-							visible: true,
-							title: title + '数据',
-							value: value ?? 0
-						};
-					};
-
-					// 格式化字节数（用于直连流式下载无 Content-Length 时的实时进度提示）
-					const formatBytes = (bytes) => {
-						if (!bytes || bytes <= 0) return '0 KB';
-						if (bytes >= 1024 * 1024) {
-							return (bytes / (1024 * 1024)).toFixed(1) + 'MB';
-						}
-						return Math.max(1, Math.round(bytes / 1024)) + 'KB';
-					};
-
-					// 清理下载文件名中的非法字符
-					const sanitizeFileName = (name, fallback = 'video') => {
-						const cleaned = String(name || '')
-							.replace(/[\\/:*?"<>|\r\n]+/g, ' ')
-							.trim()
-							.slice(0, 80);
-						return cleaned || fallback;
-					};
-
-					// 触发本地 Blob 保存
-					const triggerBlobDownload = (blob, fileName) => {
-						const blobUrl = URL.createObjectURL(blob);
-						const a = document.createElement('a');
-						a.href = blobUrl;
-						a.download = fileName;
-						document.body.appendChild(a);
-						a.click();
-						document.body.removeChild(a);
-						setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
-					};
-
-					// 代理流式下载兜底（降级时附带 fallback=1，由服务端代理层统一发邮件提醒）
-					const triggerProxyVideoDownload = (rawUrl, title, fallbackMeta = null) => {
-						let downloadUrl = `${WORKER_BASE}/api/download-stream?url=${encodeURIComponent(rawUrl)}&title=${encodeURIComponent(title || 'video')}`;
-						if (fallbackMeta && fallbackMeta.fallback) {
-							downloadUrl += `&fallback=1&source=web&platform=${encodeURIComponent(fallbackMeta.platform || '')}&reason=${encodeURIComponent(fallbackMeta.reason || '')}`;
-						}
-						const a = document.createElement('a');
-						a.href = downloadUrl;
-						a.target = '_blank';
-						a.rel = 'noopener noreferrer';
-						document.body.appendChild(a);
-						a.click();
-						document.body.removeChild(a);
-					};
-
-					// HTTPS 页面下自动将 http:// 升级为 https://，避免 Mixed Content 误触发降级
-					const normalizeHttpsUrl = (url) => {
-						if (!url) return '';
-						if (window.location.protocol === 'https:') {
-							return String(url).trim().replace(/^http:\/\//i, 'https://');
-						}
-						return String(url).trim();
-					};
-
-					// 校验响应头 Content-Type 是否为 HTML/JSON 错误页
-					const isInvalidMediaContentType = (contentType = '') => {
-						const ct = String(contentType).toLowerCase();
-						return ct.includes('text/html') || ct.includes('application/json');
-					};
-
-					// 下载功能（直连优先 + 实时进度提示 + 跨域/异常自动降级代理）
-					const downloadVideo = async () => {
-						if (videoDownloadState.value.downloading) {
-							showToast('视频正在下载中，请稍候');
-							return;
-						}
-						if (!rawVideoUrl.value) {
-							showToast('视频地址无效');
-							return;
-						}
-						const sizeList = parseResult.value?.project?.size_list || [];
-						const knownSize = sizeList.length > 0 && sizeList[0] > 0 ? sizeList[0] : 0;
-						const limitMsg = parseResult.value?.project?.download_limit_msg;
-						if (limitMsg) {
-							showInfoModal('温馨提示', limitMsg, '我知道了');
-							return;
-						}
-
-						const platform = parseResult.value?.platform || '';
-						const title = sanitizeFileName(parseResult.value?.project?.title, 'video');
-
-						// 全平台（含 B 站，实测 no-referrer 放行且带 CORS）优先直连下载，遇到 403/CORS 自动降级代理
-						videoDownloadState.value = {
-							downloading: true,
-							progress: 0,
-							statusText: '直连下载中...'
-						};
-
-						try {
-							const directUrl = normalizeHttpsUrl(rawVideoUrl.value);
-							const res = await fetch(directUrl, {
-								referrerPolicy: 'no-referrer'
-							});
-							if (!res.ok) {
-								throw new Error(`HTTP ${res.status}`);
-							}
-							const contentType = res.headers.get('content-type') || '';
-							if (isInvalidMediaContentType(contentType)) {
-								throw new Error(`返回非媒体类型(${contentType.split(';')[0]})`);
-							}
-
-							const headerLen = parseInt(res.headers.get('content-length') || '0', 10);
-							const totalBytes = headerLen > 0 ? headerLen : knownSize;
-
-							let blob;
-							if (res.body && typeof res.body.getReader === 'function') {
-								const reader = res.body.getReader();
-								const chunks = [];
-								let receivedBytes = 0;
-
-								while (true) {
-									const { done, value } = await reader.read();
-									if (done) break;
-									if (value) {
-										chunks.push(value);
-										receivedBytes += value.byteLength;
-										if (totalBytes > 0) {
-											const pct = Math.min(99, Math.round((receivedBytes / totalBytes) * 100));
-											videoDownloadState.value.progress = pct;
-											videoDownloadState.value.statusText = `直连下载 ${pct}%`;
-										} else {
-											videoDownloadState.value.statusText = `直连下载 ${formatBytes(receivedBytes)}`;
-										}
-									}
-								}
-
-								videoDownloadState.value.progress = 100;
-								videoDownloadState.value.statusText = '正在保存...';
-								blob = new Blob(chunks, { type: contentType.split(';')[0] || 'video/mp4' });
-							} else {
-								videoDownloadState.value.statusText = '直连下载中...';
-								blob = await res.blob();
-							}
-
-							triggerBlobDownload(blob, `${title}.mp4`);
-							showToast('视频已开始保存（高速直连）');
-						} catch (err) {
-							console.warn('[Web 视频直连下载失败，自动降级代理]', err?.message || err);
-							showToast('直连受限，已自动切换代理下载');
-							triggerProxyVideoDownload(rawVideoUrl.value, title, {
-								fallback: true,
-								platform,
-								reason: `Web端视频直连失败(${err?.message || 'CORS或网络受限'})`
-							});
-						} finally {
-							videoDownloadState.value = {
-								downloading: false,
-								progress: 0,
-								statusText: ''
-							};
-						}
-					};
-
-					const downloadImages = async () => {
-						if (imageDownloadState.value.downloading) {
-							showToast('图片正在下载中，请稍候');
-							return;
-						}
-						const selected = imageList.value.filter(i => i.selected);
-						if (selected.length === 0) {
-							showToast('请先选择图片');
-							return;
-						}
-
-						const platform = parseResult.value?.platform || '';
-						const total = selected.length;
-						let successCount = 0;
-						let failCount = 0;
-
-						imageDownloadState.value = {
-							downloading: true,
-							progress: 0,
-							statusText: `下载中 0/${total}`
-						};
-
-						try {
-							for (let i = 0; i < total; i++) {
-								const img = selected[i];
-								try {
-									let res;
-									const proxyUrl = `${WORKER_BASE}/api/proxyFile?url=${encodeURIComponent(img.url)}`;
-									try {
-										res = await fetch(normalizeHttpsUrl(img.url), { referrerPolicy: 'no-referrer' });
-										const ct = res.headers.get('content-type') || '';
-										if (!res.ok) throw new Error(`HTTP ${res.status}`);
-										if (isInvalidMediaContentType(ct)) {
-											throw new Error(`返回非图片类型(${ct.split(';')[0]})`);
-										}
-									} catch (corsErr) {
-										// 直连触发跨域/异常时自动降级走代理（附带 fallback=1，由服务端统一发邮件提醒）
-										const fallbackProxyUrl = `${proxyUrl}&fallback=1&source=web&platform=${encodeURIComponent(platform)}&mediaType=image&reason=${encodeURIComponent(`Web端图片直连失败(${corsErr?.message || 'CORS或网络受限'})`)}`;
-										res = await fetch(fallbackProxyUrl);
-									}
-
-									const finalCt = res.headers.get('content-type') || '';
-									if (!res.ok || isInvalidMediaContentType(finalCt)) {
-										throw new Error(`代理下载失败 HTTP ${res.status}`);
-									}
-
-									const blob = await res.blob();
-									triggerBlobDownload(blob, `image_${img.id}.jpg`);
-									successCount++;
-								} catch (e) {
-									failCount++;
-									console.error('图片下载失败', e);
-								}
-
-								const completed = successCount + failCount;
-								imageDownloadState.value.progress = Math.round((completed / total) * 100);
-								imageDownloadState.value.statusText = `下载中 ${completed}/${total}`;
-
-								if (i < total - 1) {
-									// 加点延时防止浏览器拦截过多并发下载
-									await new Promise(r => setTimeout(r, 300));
-								}
-							}
-						} finally {
-							imageDownloadState.value = {
-								downloading: false,
-								progress: 0,
-								statusText: ''
-							};
-						}
-
-						if (failCount === 0) {
-							showToast(`已保存 ${successCount} 张图片`);
-						} else if (successCount === 0) {
-							showToast('图片下载失败，请稍后重试');
-						} else {
-							showToast(`成功 ${successCount} 张，失败 ${failCount} 张`);
-						}
-					};
-
-					// 网页分享：直接复制带参链接
-					const shareApp = async () => {
-						let shareUrl = window.location.origin + window.location.pathname;
-						if (shareText.value.trim()) {
-							shareUrl += '?shareText=' + encodeURIComponent(shareText.value.trim());
-						}
-
-						const ok = await copyToClipboard(shareUrl);
-						if (ok) {
-							showToast('分享链接已复制，好友打开可自动解析！');
-						} else {
-							showToast('链接复制失败，请手动复制地址栏链接');
-						}
-					};
-
-					// 分页获取解析历史（支持上拉触底加载更多）
-					const fetchRecords = async ({ reset = true } = {}) => {
-						if (reset) {
-							recordsPage.value = 1;
-							recordsHasMore.value = true;
-							recordsLoadError.value = false;
-							records.value = [];
-							isRecordsLoading.value = true;
-							isRecordsLoadingMore.value = false;
-						} else {
-							if (!recordsHasMore.value || isRecordsLoading.value || isRecordsLoadingMore.value) {
-								return;
-							}
-							recordsLoadError.value = false;
-							isRecordsLoadingMore.value = true;
-						}
-
-						const reqSeq = ++recordsReqSeq;
-						const targetPage = reset ? 1 : recordsPage.value + 1;
-						const openid = getOpenId();
-						try {
-							const res = await fetch(
-								`/api/records?page=${targetPage}&pageSize=${RECORDS_PAGE_SIZE}&openid=${encodeURIComponent(openid)}`
-							);
-							const data = await res.json();
-							if (reqSeq !== recordsReqSeq) return;
-							if (res.ok && data.success) {
-								const incoming = Array.isArray(data.data) ? data.data : [];
-								if (reset) {
-									records.value = incoming;
-								} else {
-									const existingIds = new Set(records.value.map(r => r.id));
-									const appended = incoming.filter(r => !existingIds.has(r.id));
-									records.value = records.value.concat(appended);
-								}
-								recordsPage.value = targetPage;
-								recordsHasMore.value =
-									typeof data.pagination?.hasMore === 'boolean'
-										? data.pagination.hasMore
-										: incoming.length >= RECORDS_PAGE_SIZE;
-								recordsLoadError.value = false;
-							} else {
-								recordsLoadError.value = true;
-								showToast('获取失败');
-							}
-						} catch (e) {
-							if (reqSeq !== recordsReqSeq) return;
-							recordsLoadError.value = true;
-							showToast('网络错误');
-						} finally {
-							if (reqSeq === recordsReqSeq) {
-								isRecordsLoading.value = false;
-								isRecordsLoadingMore.value = false;
-							}
-						}
-					};
-
-					const disconnectRecordsObserver = () => {
-						if (recordsObserver) {
-							recordsObserver.disconnect();
-							recordsObserver = null;
-						}
-					};
-
-					const setupRecordsObserver = () => {
-						disconnectRecordsObserver();
-						if (currentPage.value !== 'records' || !recordsSentinelRef.value || typeof IntersectionObserver === 'undefined') {
-							return;
-						}
-						recordsObserver = new IntersectionObserver(
-							(entries) => {
-								if (entries.some(e => e.isIntersecting) && recordsHasMore.value && !recordsLoadError.value) {
-									fetchRecords({ reset: false });
-								}
-							},
-							{ rootMargin: '200px 0px' }
-						);
-						recordsObserver.observe(recordsSentinelRef.value);
-					};
-
-					watch([currentPage, () => records.value.length], () => {
-						nextTick(() => setupRecordsObserver());
-					});
-
-					onUnmounted(() => {
-						disconnectRecordsObserver();
-					});
-
-					const reParse = (url) => {
-						if (!url) return;
-						shareText.value = url;
-						parseVideo();
-					};
-
-					// 格式化辅助函数
-					const formatCount = (count) => {
-						if (!count && count !== 0) return '0';
-						const num = Number(count);
-						if (isNaN(num)) return count;
-						if (num >= 10000) {
-							return (num / 10000).toFixed(1) + 'w';
-						}
-						return String(num);
-					};
-
-					const formatPlatformName = (p) => {
-						const map = { douyin: '抖音', kuaishou: '快手', xiaohongshu: '小红书', bilibili: 'B站', toutiao: '今日头条' };
-						return map[p] || '其他';
-					};
-
-					const formatTime = (dateStr) => {
-						if (!dateStr) return '';
-						const d = new Date(dateStr);
-						const pad = n => n < 10 ? '0' + n : n;
-						return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-					};
-
-					onMounted(() => {
-						isLoaded.value = true;
-						fetchExamples();
-
-						// 提取 URL 中的 shareText 参数 (?shareText=... 或 #index?shareText=...)
-						const urlParams = new URLSearchParams(window.location.search);
-						let paramShareText = urlParams.get('shareText');
-
-						if (!paramShareText && window.location.hash.includes('shareText=')) {
-							const hashParts = window.location.hash.split('?');
-							if (hashParts[1]) {
-								const hashParams = new URLSearchParams(hashParts[1]);
-								paramShareText = hashParams.get('shareText');
-							}
-						}
-
-						if (paramShareText) {
-							shareText.value = decodeURIComponent(paramShareText);
-							showToast('检测到分享链接，正在自动解析...');
-							setTimeout(() => {
-								parseVideo();
-							}, 400);
-						} else {
-							// 监听 hash 路由
-							const hash = window.location.hash.replace('#', '').split('?')[0];
-							if (['index', 'detail', 'records'].includes(hash)) {
-								currentPage.value = hash;
-								if (hash === 'records') fetchRecords();
-							}
-						}
-					});
-
-					return {
-						isLoaded,
-						currentPage,
-						shareText,
-						isLoading,
-						dialogVisible,
-						parseResult,
-						textareaRef,
-						imageList,
-						allSelected,
-						records,
-						isRecordsLoading,
-						isRecordsLoadingMore,
-						recordsHasMore,
-						recordsLoadError,
-						recordsSentinelRef,
-						fetchRecords,
-						statModal,
-						infoModal,
-						lightbox,
-						toast,
-						videoDownloadState,
-						imageDownloadState,
-						svgLogos,
-						exampleGroups,
-						videoProxySrc,
-						selectedCount,
-						goToPage,
-						pasteInput,
-						clearInput,
-						useExample,
-						parseVideo,
-						toggleSelectAll,
-						toggleImageSelect,
-						previewImage,
-						copyText,
-						copyAuthorInfo,
-						showStatModal,
-						downloadVideo,
-						downloadImages,
-						shareApp,
-						reParse,
-						formatCount,
-						formatPlatformName,
-						formatTime
-					};
-				}
-			});
-
-			app.mount('#app');
-		}
-
-		if (typeof Vue !== 'undefined') {
-			initApp();
-		} else {
-			document.addEventListener('DOMContentLoaded', () => {
-				const check = setInterval(() => {
-					if (typeof Vue !== 'undefined') {
-						clearInterval(check);
-						initApp();
-					}
-				}, 50);
-			});
-		}
-	</script>
+	<!-- 服务端预注入配置（0 外部 CDN 依赖，纯原生 JS 交互） -->
+	<script id="initial-state" type="application/json"><%- initialStateJson %></script>
+	<script defer src="/js/index.js?v=<%= assetVersion %>"></script>
 </body>
 
 </html>

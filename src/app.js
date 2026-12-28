@@ -13,6 +13,36 @@ const { startDirectDomainsAutoRefresh } = require('./utils/directDomains')
 const { runHealthCheckAndNotify } = require('./utils/healthCheck')
 const { backupDatabaseAndEmail } = require('./utils/dbBackup')
 const { getMpConfig } = require('./utils/mpConfig')
+const { EXAMPLE_LINKS } = require('./utils/examples')
+
+const ASSET_VERSION = '20261228v3'
+
+function groupExamplesForView(list, platforms = []) {
+	const iconMap = {}
+	;(platforms || []).forEach((p) => {
+		if (p && p.key && p.icon) iconMap[p.key] = p.icon
+	})
+	const map = {}
+	const groups = []
+	;(list || []).forEach((item) => {
+		if (!map[item.platform]) {
+			map[item.platform] = {
+				platform: item.platform,
+				platformName: item.platformName || item.platform,
+				icon: iconMap[item.platform] || `/images/app/${item.platform}.svg`,
+				items: []
+			}
+			groups.push(map[item.platform])
+		}
+		map[item.platform].items.push({
+			type: item.type,
+			shortLabel: item.type === 'image' ? '图片' : '视频',
+			label: item.label,
+			text: item.text
+		})
+	})
+	return groups
+}
 
 const app = new Koa()
 app.proxy = true
@@ -33,10 +63,23 @@ function getCanonicalOrigin(ctx) {
 }
 
 router.get('/', async (ctx) => {
+	const mpConfig = getMpConfig()
+	const exampleGroups = groupExamplesForView(EXAMPLE_LINKS, mpConfig.platforms)
+	const webTutorialSteps = (mpConfig.tutorialSteps || []).map((step) =>
+		String(step)
+			.replace(/小程序/g, '网页')
+			.replace(/相册/g, '本地')
+	)
+	const initialStateJson = JSON.stringify({ mpConfig, exampleGroups }).replace(/</g, '\\u003c')
 	await ctx.render('index/index', {
 		title: '天天下载 - 免费抖音小红书快手B站今日头条无水印视频解析下载工具',
 		siteOrigin: getCanonicalOrigin(ctx),
-		shareImageUrl: getMpConfig().share.imageUrl
+		shareImageUrl: mpConfig.share.imageUrl,
+		mpConfig,
+		exampleGroups,
+		webTutorialSteps,
+		initialStateJson,
+		assetVersion: ASSET_VERSION
 	})
 })
 

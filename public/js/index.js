@@ -1,0 +1,1014 @@
+/* eslint-env browser */
+
+;(function bootstrapWebApp() {
+	const WORKER_BASE = 'https://download.vues.cn'
+	const RECORDS_PAGE_SIZE = 20
+	const SVG_NS = 'http://www.w3.org/2000/svg'
+
+	const $ = (id) => document.getElementById(id)
+
+	function readInitialState() {
+		const el = $('initial-state')
+		if (!el) return {}
+		try {
+			return JSON.parse(el.textContent || '{}')
+		} catch {
+			return {}
+		}
+	}
+
+	function createSvgUse(iconId, extraClass = 'lucide-sm') {
+		const svg = document.createElementNS(SVG_NS, 'svg')
+		svg.setAttribute('class', `lucide ${extraClass}`)
+		svg.setAttribute('aria-hidden', 'true')
+		const use = document.createElementNS(SVG_NS, 'use')
+		use.setAttribute('href', `#${iconId}`)
+		svg.appendChild(use)
+		return svg
+	}
+
+	function setupDialogLightDismissFallback() {
+		if (typeof HTMLDialogElement === 'undefined' || 'closedBy' in HTMLDialogElement.prototype) {
+			return
+		}
+		const isOutside = (e, dialog) => {
+			const r = dialog.getBoundingClientRect()
+			return (
+				e.clientX < r.left ||
+				e.clientX > r.right ||
+				e.clientY < r.top ||
+				e.clientY > r.bottom
+			)
+		}
+		document.querySelectorAll('dialog[closedby="any"]').forEach((dialog) => {
+			let pressedOutside = false
+			dialog.addEventListener('pointerdown', (e) => {
+				pressedOutside = isOutside(e, dialog)
+			})
+			dialog.addEventListener('pointerup', (e) => {
+				if (pressedOutside && isOutside(e, dialog)) dialog.close()
+			})
+		})
+	}
+
+	function initApp() {
+		const initialState = readInitialState()
+		const mpConfig = initialState.mpConfig || {}
+
+		// ── 运行时状态 ──
+		const state = {
+			page: 'index',
+			isParsing: false,
+			parseResult: null,
+			imageList: [],
+			coverDownloading: false,
+			downloading: false,
+			records: [],
+			recordsPage: 1,
+			recordsHasMore: true,
+			recordsLoading: false,
+			recordsLoadingMore: false,
+			recordsLoadError: false,
+			recordsReqSeq: 0,
+			recordsObserver: null,
+			toastTimer: null
+		}
+
+		// ── DOM 引用 ──
+		const el = {
+			btnBack: $('btn-back'),
+			viewIndex: $('view-index'),
+			viewDetail: $('view-detail'),
+			viewRecords: $('view-records'),
+			siteFooter: $('site-footer'),
+			detailBottomAction: $('detail-bottom-action'),
+			shareInput: $('share-input'),
+			btnHistory: $('btn-history'),
+			btnAbout: $('btn-about'),
+			btnPaste: $('btn-paste'),
+			btnClear: $('btn-clear'),
+			btnParse: $('btn-parse'),
+			btnParseText: $('btn-parse-text'),
+			exampleList: $('example-list'),
+			// 详情页
+			detailAvatarBtn: $('detail-avatar-btn'),
+			detailAvatar: $('detail-avatar'),
+			detailAuthorName: $('detail-author-name'),
+			detailAuthorId: $('detail-author-id'),
+			btnCopyAuthor: $('btn-copy-author'),
+			detailTitleBtn: $('detail-title-btn'),
+			detailTitle: $('detail-title'),
+			statDigg: $('stat-digg'),
+			statComment: $('stat-comment'),
+			statShare: $('stat-share'),
+			statCollect: $('stat-collect'),
+			videoSection: $('detail-video-section'),
+			videoPlatformSource: $('video-platform-source'),
+			videoPlatformIcon: $('video-platform-icon'),
+			btnSaveCover: $('btn-save-cover'),
+			btnSaveCoverText: $('btn-save-cover-text'),
+			videoPlayer: $('detail-video-player'),
+			imageSection: $('detail-image-section'),
+			imageCount: $('detail-image-count'),
+			imagePlatformSource: $('image-platform-source'),
+			imagePlatformIcon: $('image-platform-icon'),
+			btnSelectAll: $('btn-select-all'),
+			btnSelectAllText: $('btn-select-all-text'),
+			imageGrid: $('detail-image-grid'),
+			btnDownload: $('btn-download-primary'),
+			downloadProgressBar: $('download-progress-bar'),
+			btnDownloadText: $('btn-download-text'),
+			// 历史记录页
+			recordsSkeleton: $('records-skeleton'),
+			recordsEmpty: $('records-empty'),
+			recordsEmptyDesc: $('records-empty-desc'),
+			btnRecordsRetry: $('btn-records-retry'),
+			recordsList: $('records-list'),
+			recordsSentinel: $('records-sentinel'),
+			recordsMoreLoading: $('records-more-loading'),
+			btnRecordsMoreRetry: $('btn-records-more-retry'),
+			btnRecordsMore: $('btn-records-more'),
+			recordsNoMore: $('records-no-more'),
+			// 弹窗与提示
+			infoDialog: $('info-dialog'),
+			infoDialogTitle: $('info-dialog-title'),
+			infoDialogContent: $('info-dialog-content'),
+			infoDialogConfirm: $('info-dialog-confirm'),
+			lightboxDialog: $('lightbox-dialog'),
+			lightboxImg: $('lightbox-img'),
+			toastBox: $('toast-box')
+		}
+
+		// ── 基础工具 ──
+		const showToast = (msg, duration = 2000) => {
+			el.toastBox.textContent = msg
+			el.toastBox.hidden = false
+			if (state.toastTimer) clearTimeout(state.toastTimer)
+			state.toastTimer = setTimeout(() => {
+				el.toastBox.hidden = true
+			}, duration)
+		}
+
+		const openModal = ({ title, paragraphs, centered = true, confirmText = '确定' }) => {
+			el.infoDialogTitle.textContent = title || '提示'
+			el.infoDialogContent.className = centered
+				? 'modal-content modal-content-center'
+				: 'modal-content'
+			el.infoDialogContent.replaceChildren()
+			const lines = Array.isArray(paragraphs) ? paragraphs : [String(paragraphs || '')]
+			lines.forEach((line) => {
+				const p = document.createElement('p')
+				p.textContent = line
+				el.infoDialogContent.appendChild(p)
+			})
+			el.infoDialogConfirm.textContent = confirmText
+			if (!el.infoDialog.open) el.infoDialog.showModal()
+		}
+
+		const openAboutDialog = () => {
+			const sections =
+				Array.isArray(mpConfig.dialogSections) && mpConfig.dialogSections.length > 0
+					? mpConfig.dialogSections
+					: [
+							'支持解析抖音、快手、小红书、B站、今日头条等平台的视频/图文链接，无水印下载。',
+							'本工具永久免费使用，无任何隐藏收费，也不提供付费解锁功能。如遇索要费用的行为，请勿相信。',
+							'我们仅将您粘贴的链接发送至解析服务器获取下载地址，不会收集、存储您的任何个人信息。解析服务器不保留任何请求日志。',
+							'如有问题或建议，请联系 youhuabujianye@gmail.com'
+						]
+			openModal({
+				title: mpConfig.dialogTitle || '工具说明',
+				paragraphs: sections,
+				centered: false,
+				confirmText: '关闭'
+			})
+		}
+
+		const previewImage = (url) => {
+			if (!url) return
+			el.lightboxImg.src = url
+			if (!el.lightboxDialog.open) el.lightboxDialog.showModal()
+		}
+
+		const getOpenId = () => {
+			let id = localStorage.getItem('dou_openid')
+			if (!id) {
+				id = `web_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+				localStorage.setItem('dou_openid', id)
+			}
+			return id
+		}
+
+		const getPlatformIcon = (platform, explicitIcon) =>
+			explicitIcon || (platform ? `/images/app/${platform}.svg` : '')
+
+		const formatPlatformName = (p) => {
+			const found = (mpConfig.platforms || []).find((item) => item.key === p)
+			return found ? found.name : '其他'
+		}
+
+		const formatCount = (count) => {
+			if (!count && count !== 0) return '0'
+			const num = Number(count)
+			if (Number.isNaN(num)) return String(count)
+			return num >= 10000 ? `${(num / 10000).toFixed(1)}w` : String(num)
+		}
+
+		const formatTime = (dateStr) => {
+			if (!dateStr) return ''
+			const d = new Date(dateStr)
+			if (Number.isNaN(d.getTime())) return String(dateStr)
+			const pad = (n) => (n < 10 ? `0${n}` : String(n))
+			return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+		}
+
+		const formatBytes = (bytes) => {
+			if (!bytes || bytes <= 0) return '0 KB'
+			if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)}MB`
+			return `${Math.max(1, Math.round(bytes / 1024))}KB`
+		}
+
+		const sanitizeFileName = (name, fallback = 'video') => {
+			const cleaned = String(name || '')
+				.replace(/[\\/:*?"<>|\r\n]+/g, ' ')
+				.trim()
+				.slice(0, 80)
+			return cleaned || fallback
+		}
+
+		const normalizeHttpsUrl = (url) => {
+			if (!url) return ''
+			const trimmed = String(url).trim()
+			return window.location.protocol === 'https:'
+				? trimmed.replace(/^http:\/\//i, 'https://')
+				: trimmed
+		}
+
+		const isInvalidMediaContentType = (ct = '') => {
+			const lower = String(ct).toLowerCase()
+			return lower.includes('text/html') || lower.includes('application/json')
+		}
+
+		const copyToClipboard = async (text) => {
+			if (!text) return false
+			if (navigator.clipboard && window.isSecureContext) {
+				try {
+					await navigator.clipboard.writeText(String(text))
+					return true
+				} catch {
+					// fallback
+				}
+			}
+			try {
+				const ta = document.createElement('textarea')
+				ta.value = String(text)
+				ta.style.cssText = 'position:fixed;left:-9999px;top:-9999px'
+				document.body.appendChild(ta)
+				ta.focus()
+				ta.select()
+				const ok = document.execCommand('copy')
+				document.body.removeChild(ta)
+				return ok
+			} catch {
+				return false
+			}
+		}
+
+		const copyText = async (text, label) => {
+			if (!text) return
+			showToast((await copyToClipboard(text)) ? `${label}已复制` : '复制失败')
+		}
+
+		// ── 页面视图切换 ──
+		const goToPage = (page, { updateHash = true } = {}) => {
+			const target = page === 'detail' && !state.parseResult ? 'index' : page
+			state.page = target
+			if (updateHash && window.location.hash !== `#${target}`) {
+				window.location.hash = target
+			}
+			el.btnBack.hidden = target === 'index'
+			el.viewIndex.hidden = target !== 'index'
+			el.viewDetail.hidden = target !== 'detail'
+			el.viewRecords.hidden = target !== 'records'
+			el.siteFooter.hidden = target !== 'index'
+			el.detailBottomAction.hidden = target !== 'detail'
+
+			if (target !== 'detail') {
+				el.videoPlayer.pause()
+			}
+			window.scrollTo({ top: 0, behavior: 'instant' })
+			if (target === 'records') {
+				fetchRecords({ reset: true })
+			} else {
+				disconnectRecordsObserver()
+			}
+		}
+
+		// ── 详情页渲染 ──
+		const getSelectedCount = () => state.imageList.filter((item) => item.selected).length
+
+		const setDownloadButtonUI = ({ downloading = false, progress = 0, text = '' }) => {
+			state.downloading = downloading
+			el.btnDownload.disabled = downloading
+			el.btnDownload.classList.toggle('downloading', downloading)
+			if (downloading && progress > 0) {
+				el.downloadProgressBar.hidden = false
+				el.downloadProgressBar.style.width = `${progress}%`
+			} else {
+				el.downloadProgressBar.hidden = true
+				el.downloadProgressBar.style.width = '0%'
+			}
+			if (text) {
+				el.btnDownloadText.textContent = text
+			} else if (state.parseResult?.project?.type === 'video') {
+				el.btnDownloadText.textContent = '下载视频'
+			} else {
+				el.btnDownloadText.textContent = `下载图片 (${getSelectedCount()})`
+			}
+		}
+
+		const syncImageSelectionUI = () => {
+			const allSelected =
+				state.imageList.length > 0 && state.imageList.every((item) => item.selected)
+			el.btnSelectAllText.textContent = allSelected ? '取消全选' : '全选'
+			if (!state.downloading && state.parseResult?.project?.type !== 'video') {
+				el.btnDownloadText.textContent = `下载图片 (${getSelectedCount()})`
+			}
+			el.imageGrid.querySelectorAll('.select-badge').forEach((badge) => {
+				const id = Number(badge.dataset.imageId)
+				const found = state.imageList.find((item) => item.id === id)
+				const selected = Boolean(found && found.selected)
+				badge.classList.toggle('selected', selected)
+				badge.setAttribute('aria-pressed', String(selected))
+				badge.setAttribute('aria-label', selected ? '取消选择该图片' : '选择该图片')
+			})
+		}
+
+		const renderDetailView = (data) => {
+			state.parseResult = data
+			const project = data.project || {}
+			const author = data.author || {}
+			const stats = data.statistics || {}
+
+			el.detailAvatar.src = author.avatar || ''
+			el.detailAuthorName.textContent = author.nickname || '未知用户'
+			el.detailAuthorId.textContent = `@${author.author_id || ''}`
+			el.detailTitle.textContent = project.title || ''
+
+			el.statDigg.textContent = formatCount(stats.digg_count)
+			el.statComment.textContent = formatCount(stats.comment_count)
+			el.statShare.textContent = formatCount(stats.share_count)
+			el.statCollect.textContent = formatCount(stats.collect_count)
+
+			const platformIcon = getPlatformIcon(data.platform, data.platform_icon)
+			const platformName = data.platform_name || formatPlatformName(data.platform)
+
+			if (project.type === 'video') {
+				state.imageList = []
+				el.videoSection.hidden = false
+				el.imageSection.hidden = true
+
+				if (data.platform) {
+					el.videoPlatformSource.hidden = false
+					el.videoPlatformIcon.src = platformIcon
+					el.videoPlatformIcon.alt = platformName
+				} else {
+					el.videoPlatformSource.hidden = true
+				}
+
+				el.btnSaveCover.hidden = !project.cover
+				el.btnSaveCover.disabled = false
+				el.btnSaveCoverText.textContent = '保存封面'
+
+				const rawUrl = project.url_list?.[0] || ''
+				const useProxy =
+					project.preview_use_proxy !== undefined
+						? Boolean(project.preview_use_proxy)
+						: data.platform === 'bilibili'
+				el.videoPlayer.poster = project.cover || ''
+				el.videoPlayer.src = rawUrl
+					? useProxy
+						? `${WORKER_BASE}/api/proxyFile?url=${encodeURIComponent(rawUrl)}&mediaType=video`
+						: rawUrl
+					: ''
+				setDownloadButtonUI({ downloading: false, text: '下载视频' })
+			} else {
+				el.videoSection.hidden = true
+				el.imageSection.hidden = false
+				el.videoPlayer.removeAttribute('src')
+				el.videoPlayer.load()
+
+				const urls = Array.isArray(project.url_list) ? project.url_list : []
+				state.imageList = urls.map((url, idx) => ({ id: idx + 1, url, selected: true }))
+				el.imageCount.textContent = String(state.imageList.length)
+
+				if (data.platform) {
+					el.imagePlatformSource.hidden = false
+					el.imagePlatformIcon.src = platformIcon
+					el.imagePlatformIcon.alt = platformName
+				} else {
+					el.imagePlatformSource.hidden = true
+				}
+
+				const frag = document.createDocumentFragment()
+				state.imageList.forEach((item) => {
+					const card = document.createElement('div')
+					card.className = 'image-card'
+
+					const img = document.createElement('img')
+					img.className = 'image-content'
+					img.src = item.url
+					img.alt = `解析图片 ${item.id}`
+					img.loading = 'lazy'
+					img.addEventListener('click', () => previewImage(item.url))
+
+					const badge = document.createElement('button')
+					badge.type = 'button'
+					badge.className = 'select-badge selected'
+					badge.dataset.imageId = String(item.id)
+					badge.setAttribute('aria-pressed', 'true')
+					badge.setAttribute('aria-label', '取消选择该图片')
+					badge.appendChild(createSvgUse('i-check', 'lucide-sm'))
+					badge.addEventListener('click', (e) => {
+						e.stopPropagation()
+						item.selected = !item.selected
+						syncImageSelectionUI()
+					})
+
+					card.append(img, badge)
+					frag.appendChild(card)
+				})
+				el.imageGrid.replaceChildren(frag)
+				setDownloadButtonUI({
+					downloading: false,
+					text: `下载图片 (${state.imageList.length})`
+				})
+				syncImageSelectionUI()
+			}
+		}
+
+		// ── 解析提交 ──
+		const parseVideo = async () => {
+			if (state.isParsing) return
+			const text = el.shareInput.value.trim()
+			if (!text) {
+				showToast('请输入链接信息')
+				return
+			}
+			state.isParsing = true
+			el.btnParse.disabled = true
+			el.btnParse.classList.add('loading')
+			el.btnParseText.textContent = '解析中...'
+			try {
+				const res = await fetch('/api/parse', {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ shareText: text, openid: getOpenId(), direct: 1 })
+				})
+				const data = await res.json()
+				if (res.ok && data.success) {
+					renderDetailView(data.data)
+					goToPage('detail')
+				} else {
+					openModal({
+						title: '解析失败',
+						paragraphs: [data?.error || `服务器异常 (${res.status})，请稍后重试`]
+					})
+				}
+			} catch {
+				openModal({
+					title: '网络错误',
+					paragraphs: ['网络请求失败，请检查网络后重试']
+				})
+			} finally {
+				state.isParsing = false
+				el.btnParse.disabled = false
+				el.btnParse.classList.remove('loading')
+				el.btnParseText.textContent = '立即解析'
+			}
+		}
+
+		// ── 下载能力（直连优先 + 自动降级代理） ──
+		const triggerBlobDownload = (blob, fileName) => {
+			const blobUrl = URL.createObjectURL(blob)
+			const a = document.createElement('a')
+			a.href = blobUrl
+			a.download = fileName
+			document.body.appendChild(a)
+			a.click()
+			document.body.removeChild(a)
+			setTimeout(() => URL.revokeObjectURL(blobUrl), 1000)
+		}
+
+		const fetchImageBlobWithFallback = async (rawUrl, platform) => {
+			const proxyUrl = `${WORKER_BASE}/api/proxyFile?url=${encodeURIComponent(rawUrl)}`
+			let res
+			try {
+				res = await fetch(normalizeHttpsUrl(rawUrl), { referrerPolicy: 'no-referrer' })
+				const ct = res.headers.get('content-type') || ''
+				if (!res.ok) throw new Error(`HTTP ${res.status}`)
+				if (isInvalidMediaContentType(ct)) {
+					throw new Error(`返回非图片类型(${ct.split(';')[0]})`)
+				}
+			} catch (corsErr) {
+				const reason = `Web端图片直连失败(${corsErr?.message || 'CORS或网络受限'})`
+				res = await fetch(
+					`${proxyUrl}&fallback=1&source=web&platform=${encodeURIComponent(platform)}&mediaType=image&reason=${encodeURIComponent(reason)}`
+				)
+			}
+			const finalCt = res.headers.get('content-type') || ''
+			if (!res.ok || isInvalidMediaContentType(finalCt)) {
+				throw new Error(`代理下载失败 HTTP ${res.status}`)
+			}
+			return res.blob()
+		}
+
+		const downloadCover = async () => {
+			if (state.coverDownloading) return
+			const coverUrl = state.parseResult?.project?.cover
+			if (!coverUrl) {
+				showToast('暂无封面图')
+				return
+			}
+			const platform = state.parseResult?.platform || ''
+			const title = sanitizeFileName(state.parseResult?.project?.title, 'cover')
+			state.coverDownloading = true
+			el.btnSaveCover.disabled = true
+			el.btnSaveCoverText.textContent = '保存中...'
+			try {
+				const blob = await fetchImageBlobWithFallback(coverUrl, platform)
+				triggerBlobDownload(blob, `${title}_cover.jpg`)
+				showToast('封面已开始保存')
+			} catch {
+				showToast('封面下载失败，请重试')
+			} finally {
+				state.coverDownloading = false
+				el.btnSaveCover.disabled = false
+				el.btnSaveCoverText.textContent = '保存封面'
+			}
+		}
+
+		const triggerProxyVideoDownload = (rawUrl, title, fallbackMeta = null) => {
+			let downloadUrl = `${WORKER_BASE}/api/download-stream?url=${encodeURIComponent(rawUrl)}&title=${encodeURIComponent(title || 'video')}`
+			if (fallbackMeta && fallbackMeta.fallback) {
+				downloadUrl += `&fallback=1&source=web&platform=${encodeURIComponent(fallbackMeta.platform || '')}&reason=${encodeURIComponent(fallbackMeta.reason || '')}`
+			}
+			const a = document.createElement('a')
+			a.href = downloadUrl
+			a.target = '_blank'
+			a.rel = 'noopener noreferrer'
+			document.body.appendChild(a)
+			a.click()
+			document.body.removeChild(a)
+		}
+
+		const downloadVideo = async () => {
+			if (state.downloading) {
+				showToast('视频正在下载中，请稍候')
+				return
+			}
+			const rawUrl = state.parseResult?.project?.url_list?.[0] || ''
+			if (!rawUrl) {
+				showToast('视频地址无效')
+				return
+			}
+			const limitMsg = state.parseResult?.project?.download_limit_msg
+			if (limitMsg) {
+				openModal({ title: '温馨提示', paragraphs: [limitMsg], confirmText: '我知道了' })
+				return
+			}
+
+			const sizeList = state.parseResult?.project?.size_list || []
+			const knownSize = sizeList.length > 0 && sizeList[0] > 0 ? sizeList[0] : 0
+			const platform = state.parseResult?.platform || ''
+			const title = sanitizeFileName(state.parseResult?.project?.title, 'video')
+
+			setDownloadButtonUI({ downloading: true, progress: 0, text: '直连下载中...' })
+			try {
+				const res = await fetch(normalizeHttpsUrl(rawUrl), {
+					referrerPolicy: 'no-referrer'
+				})
+				if (!res.ok) throw new Error(`HTTP ${res.status}`)
+				const contentType = res.headers.get('content-type') || ''
+				if (isInvalidMediaContentType(contentType)) {
+					throw new Error(`返回非媒体类型(${contentType.split(';')[0]})`)
+				}
+
+				const headerLen = parseInt(res.headers.get('content-length') || '0', 10)
+				const totalBytes = headerLen > 0 ? headerLen : knownSize
+
+				let blob
+				if (res.body && typeof res.body.getReader === 'function') {
+					const reader = res.body.getReader()
+					const chunks = []
+					let receivedBytes = 0
+					for (;;) {
+						const { done, value } = await reader.read()
+						if (done) break
+						if (value) {
+							chunks.push(value)
+							receivedBytes += value.byteLength
+							if (totalBytes > 0) {
+								const pct = Math.min(
+									99,
+									Math.round((receivedBytes / totalBytes) * 100)
+								)
+								setDownloadButtonUI({
+									downloading: true,
+									progress: pct,
+									text: `直连下载 ${pct}%`
+								})
+							} else {
+								setDownloadButtonUI({
+									downloading: true,
+									progress: 0,
+									text: `直连下载 ${formatBytes(receivedBytes)}`
+								})
+							}
+						}
+					}
+					setDownloadButtonUI({ downloading: true, progress: 100, text: '正在保存...' })
+					blob = new Blob(chunks, { type: contentType.split(';')[0] || 'video/mp4' })
+				} else {
+					blob = await res.blob()
+				}
+
+				triggerBlobDownload(blob, `${title}.mp4`)
+				showToast('视频已开始保存（高速直连）')
+			} catch (err) {
+				console.warn('[Web 视频直连下载失败，自动降级代理]', err?.message || err)
+				showToast('直连受限，已自动切换代理下载')
+				triggerProxyVideoDownload(rawUrl, title, {
+					fallback: true,
+					platform,
+					reason: `Web端视频直连失败(${err?.message || 'CORS或网络受限'})`
+				})
+			} finally {
+				setDownloadButtonUI({ downloading: false })
+			}
+		}
+
+		const downloadImages = async () => {
+			if (state.downloading) {
+				showToast('图片正在下载中，请稍候')
+				return
+			}
+			const selected = state.imageList.filter((i) => i.selected)
+			if (selected.length === 0) {
+				showToast('请先选择图片')
+				return
+			}
+
+			const platform = state.parseResult?.platform || ''
+			const total = selected.length
+			let successCount = 0
+			let failCount = 0
+			setDownloadButtonUI({ downloading: true, progress: 0, text: `下载中 0/${total}` })
+
+			try {
+				for (let i = 0; i < total; i++) {
+					const img = selected[i]
+					try {
+						const blob = await fetchImageBlobWithFallback(img.url, platform)
+						triggerBlobDownload(blob, `image_${img.id}.jpg`)
+						successCount++
+					} catch (e) {
+						failCount++
+						console.error('图片下载失败', e)
+					}
+					const completed = successCount + failCount
+					setDownloadButtonUI({
+						downloading: true,
+						progress: Math.round((completed / total) * 100),
+						text: `下载中 ${completed}/${total}`
+					})
+					if (i < total - 1) await new Promise((r) => setTimeout(r, 300))
+				}
+			} finally {
+				setDownloadButtonUI({ downloading: false })
+			}
+
+			if (failCount === 0) showToast(`已保存 ${successCount} 张图片`)
+			else if (successCount === 0) showToast('图片下载失败，请稍后重试')
+			else showToast(`成功 ${successCount} 张，失败 ${failCount} 张`)
+		}
+
+		// ── 历史记录（分页 + 上拉触底自动加载） ──
+		const disconnectRecordsObserver = () => {
+			if (state.recordsObserver) {
+				state.recordsObserver.disconnect()
+				state.recordsObserver = null
+			}
+		}
+
+		const setupRecordsObserver = () => {
+			disconnectRecordsObserver()
+			if (
+				state.page !== 'records' ||
+				state.records.length === 0 ||
+				typeof IntersectionObserver === 'undefined'
+			) {
+				return
+			}
+			state.recordsObserver = new IntersectionObserver(
+				(entries) => {
+					if (
+						entries.some((e) => e.isIntersecting) &&
+						state.recordsHasMore &&
+						!state.recordsLoadError
+					) {
+						fetchRecords({ reset: false })
+					}
+				},
+				{ rootMargin: '200px 0px' }
+			)
+			state.recordsObserver.observe(el.recordsSentinel)
+		}
+
+		const createRecordCardNode = (item) => {
+			const card = document.createElement('button')
+			card.type = 'button'
+			card.className = 'record-card'
+			card.addEventListener('click', () => {
+				if (!item.url) return
+				el.shareInput.value = item.url
+				parseVideo()
+			})
+
+			const header = document.createElement('div')
+			header.className = 'record-header'
+
+			const platformInfo = document.createElement('div')
+			platformInfo.className = 'platform-info'
+			const logo = document.createElement('img')
+			logo.className = 'platform-logo platform-logo-sm'
+			logo.src = getPlatformIcon(item.platform, item.platform_icon)
+			logo.alt = item.platform_name || formatPlatformName(item.platform)
+			logo.width = 16
+			logo.height = 16
+			logo.loading = 'lazy'
+			const platName = document.createElement('span')
+			platName.className = 'platform-name'
+			platName.textContent = item.platform_name || formatPlatformName(item.platform)
+			platformInfo.append(logo, platName)
+
+			const mediaType = document.createElement('div')
+			mediaType.className = 'media-type'
+			const isVideo = item.media_type === 'video'
+			mediaType.appendChild(createSvgUse(isVideo ? 'i-circle-play' : 'i-image', 'lucide-sm'))
+			const mediaText = document.createElement('span')
+			mediaText.textContent = isVideo ? '视频' : '图文'
+			mediaType.appendChild(mediaText)
+
+			header.append(platformInfo, mediaType)
+
+			const title = document.createElement('div')
+			title.className = 'record-title'
+			title.textContent = item.title || '无标题'
+
+			const footer = document.createElement('div')
+			footer.className = 'record-footer'
+			const timeSpan = document.createElement('span')
+			timeSpan.className = 'record-time'
+			timeSpan.textContent = formatTime(item.created_at)
+			const reparseBadge = document.createElement('span')
+			reparseBadge.className = 'btn-reparse'
+			reparseBadge.textContent = '重新解析'
+			footer.append(timeSpan, reparseBadge)
+
+			card.append(header, title, footer)
+			return card
+		}
+
+		const renderRecordsUI = ({ appended = null } = {}) => {
+			const isInitialLoading = state.recordsLoading && state.records.length === 0
+			el.recordsSkeleton.hidden = !isInitialLoading
+
+			const isEmpty = !isInitialLoading && state.records.length === 0
+			el.recordsEmpty.hidden = !isEmpty
+			if (isEmpty) {
+				el.recordsEmptyDesc.textContent = state.recordsLoadError
+					? '加载失败，请重试'
+					: '暂无解析记录'
+				el.btnRecordsRetry.hidden = !state.recordsLoadError
+			}
+
+			const hasItems = !isInitialLoading && state.records.length > 0
+			el.recordsList.hidden = !hasItems
+			el.recordsSentinel.hidden = !hasItems
+
+			if (hasItems) {
+				if (appended) {
+					const frag = document.createDocumentFragment()
+					appended.forEach((item) => frag.appendChild(createRecordCardNode(item)))
+					el.recordsList.appendChild(frag)
+				} else {
+					const frag = document.createDocumentFragment()
+					state.records.forEach((item) => frag.appendChild(createRecordCardNode(item)))
+					el.recordsList.replaceChildren(frag)
+				}
+
+				el.recordsMoreLoading.hidden = !state.recordsLoadingMore
+				el.btnRecordsMoreRetry.hidden = state.recordsLoadingMore || !state.recordsLoadError
+				el.btnRecordsMore.hidden =
+					state.recordsLoadingMore || state.recordsLoadError || !state.recordsHasMore
+				el.recordsNoMore.hidden =
+					state.recordsLoadingMore || state.recordsLoadError || state.recordsHasMore
+				setupRecordsObserver()
+			}
+		}
+
+		const fetchRecords = async ({ reset = true } = {}) => {
+			if (reset) {
+				state.recordsPage = 1
+				state.recordsHasMore = true
+				state.recordsLoadError = false
+				state.records = []
+				state.recordsLoading = true
+				state.recordsLoadingMore = false
+				renderRecordsUI()
+			} else {
+				if (!state.recordsHasMore || state.recordsLoading || state.recordsLoadingMore) {
+					return
+				}
+				state.recordsLoadError = false
+				state.recordsLoadingMore = true
+				renderRecordsUI({ appended: [] })
+			}
+
+			const reqSeq = ++state.recordsReqSeq
+			const targetPage = reset ? 1 : state.recordsPage + 1
+			let newlyAppended = null
+			try {
+				const res = await fetch(
+					`/api/records?page=${targetPage}&pageSize=${RECORDS_PAGE_SIZE}&openid=${encodeURIComponent(getOpenId())}`
+				)
+				const data = await res.json()
+				if (reqSeq !== state.recordsReqSeq) return
+				if (res.ok && data.success) {
+					const incoming = Array.isArray(data.data) ? data.data : []
+					if (reset) {
+						state.records = incoming
+					} else {
+						const existingIds = new Set(state.records.map((r) => r.id))
+						newlyAppended = incoming.filter((r) => !existingIds.has(r.id))
+						state.records = state.records.concat(newlyAppended)
+					}
+					state.recordsPage = targetPage
+					state.recordsHasMore =
+						typeof data.pagination?.hasMore === 'boolean'
+							? data.pagination.hasMore
+							: incoming.length >= RECORDS_PAGE_SIZE
+					state.recordsLoadError = false
+				} else {
+					state.recordsLoadError = true
+					showToast('获取失败')
+				}
+			} catch {
+				if (reqSeq !== state.recordsReqSeq) return
+				state.recordsLoadError = true
+				showToast('网络错误')
+			} finally {
+				if (reqSeq === state.recordsReqSeq) {
+					state.recordsLoading = false
+					state.recordsLoadingMore = false
+					renderRecordsUI({ appended: reset ? null : newlyAppended || [] })
+				}
+			}
+		}
+
+		// ── 事件绑定 ──
+		el.btnBack.addEventListener('click', () => goToPage('index'))
+		el.btnHistory.addEventListener('click', () => goToPage('records'))
+		el.btnAbout.addEventListener('click', openAboutDialog)
+		el.btnParse.addEventListener('click', parseVideo)
+
+		el.btnPaste.addEventListener('click', async () => {
+			try {
+				if (navigator.clipboard && navigator.clipboard.readText) {
+					const text = await navigator.clipboard.readText()
+					if (text) {
+						el.shareInput.value = text
+						parseVideo()
+						return
+					}
+				}
+				showToast('获取剪贴板失败')
+			} catch {
+				showToast('获取剪贴板失败')
+			}
+		})
+
+		el.btnClear.addEventListener('click', () => {
+			if (!el.shareInput.value.trim()) {
+				showToast('输入框已经是空的')
+				return
+			}
+			el.shareInput.value = ''
+			el.shareInput.focus()
+		})
+
+		if (el.exampleList) {
+			el.exampleList.addEventListener('click', (e) => {
+				const btn = e.target.closest('[data-example-text]')
+				if (!btn) return
+				const text = btn.dataset.exampleText
+				if (!text) return
+				el.shareInput.value = text
+				parseVideo()
+			})
+		}
+
+		el.detailAvatarBtn.addEventListener('click', () =>
+			previewImage(state.parseResult?.author?.avatar)
+		)
+		el.detailAuthorName.addEventListener('click', () =>
+			copyText(state.parseResult?.author?.nickname, '用户名')
+		)
+		el.detailAuthorId.addEventListener('click', () =>
+			copyText(state.parseResult?.author?.author_id, '用户ID')
+		)
+		el.detailTitleBtn.addEventListener('click', () =>
+			copyText(state.parseResult?.project?.title, '内容')
+		)
+		el.btnCopyAuthor.addEventListener('click', async () => {
+			if (!state.parseResult) return
+			const text = `${state.parseResult.project?.title || ''}\n\n作者：${state.parseResult.author?.nickname || ''} (${state.parseResult.author?.author_id || ''})`
+			showToast((await copyToClipboard(text)) ? '已复制作品信息' : '复制失败')
+		})
+
+		document.querySelectorAll('[data-stat-key]').forEach((btn) => {
+			btn.addEventListener('click', () => {
+				const key = btn.dataset.statKey
+				const label = btn.dataset.statLabel || ''
+				const val = state.parseResult?.statistics?.[key] ?? 0
+				openModal({
+					title: `${label}数据`,
+					paragraphs: [`${val} 次`],
+					centered: true,
+					confirmText: '知道了'
+				})
+			})
+		})
+
+		el.btnSaveCover.addEventListener('click', downloadCover)
+		el.btnSelectAll.addEventListener('click', () => {
+			const nextVal = !state.imageList.every((item) => item.selected)
+			state.imageList.forEach((item) => {
+				item.selected = nextVal
+			})
+			syncImageSelectionUI()
+		})
+
+		el.btnDownload.addEventListener('click', () => {
+			if (state.parseResult?.project?.type === 'video') {
+				downloadVideo()
+			} else {
+				downloadImages()
+			}
+		})
+
+		el.btnRecordsRetry.addEventListener('click', () => fetchRecords({ reset: true }))
+		el.btnRecordsMoreRetry.addEventListener('click', () => fetchRecords({ reset: false }))
+		el.btnRecordsMore.addEventListener('click', () => fetchRecords({ reset: false }))
+
+		window.addEventListener('hashchange', () => {
+			const hash = window.location.hash.replace('#', '').split('?')[0]
+			if (hash === 'records' && state.page !== 'records') {
+				goToPage('records', { updateHash: false })
+			} else if (hash === 'detail' && state.parseResult && state.page !== 'detail') {
+				goToPage('detail', { updateHash: false })
+			} else if ((!hash || hash === 'index') && state.page !== 'index') {
+				goToPage('index', { updateHash: false })
+			}
+		})
+
+		// ── 初始化启动 ──
+		setupDialogLightDismissFallback()
+
+		const urlParams = new URLSearchParams(window.location.search)
+		let paramShareText = urlParams.get('shareText')
+		if (!paramShareText && window.location.hash.includes('shareText=')) {
+			const hashParts = window.location.hash.split('?')
+			if (hashParts[1]) {
+				paramShareText = new URLSearchParams(hashParts[1]).get('shareText')
+			}
+		}
+
+		if (paramShareText) {
+			el.shareInput.value = paramShareText
+			showToast('检测到分享链接，正在自动解析...')
+			setTimeout(() => parseVideo(), 300)
+		} else {
+			const hash = window.location.hash.replace('#', '').split('?')[0]
+			if (hash === 'records') {
+				goToPage('records', { updateHash: false })
+			}
+		}
+	}
+
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', initApp, { once: true })
+	} else {
+		initApp()
+	}
+})()
