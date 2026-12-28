@@ -1230,12 +1230,7 @@ textarea:focus-visible {
 	border: 1px solid rgba(171, 173, 175, 0.1);
 	display: flex;
 	flex-direction: column;
-	gap: 10px;
-	transition: transform 0.15s;
-}
-
-.record-card:active {
-	transform: scale(0.99);
+	gap: 11px;
 }
 
 .record-header {
@@ -1296,41 +1291,37 @@ textarea:focus-visible {
 }
 
 .record-author {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	column-gap: 8px;
+	row-gap: 3px;
 	max-width: 100%;
-	padding: 3px 8px;
-	margin: -2px 0 -2px -8px;
-	border-radius: 8px;
-	cursor: pointer;
-	transition: background 0.15s;
-}
-
-.record-author:hover {
-	background: rgba(112, 42, 225, 0.06);
+	padding: 2px 0;
 }
 
 .record-author-name {
-	font-size: 12px;
+	font-size: 14px;
 	font-weight: 600;
-	line-height: 1.2;
+	line-height: 1.35;
 	color: var(--on-surface);
+	max-width: 100%;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
-	max-width: 180px;
+	cursor: pointer;
 }
 
 .record-author-id {
-	font-size: 11px;
-	font-weight: 500;
-	line-height: 1.2;
+	font-size: 12px;
+	font-weight: 400;
+	line-height: 1.35;
 	color: var(--on-surface-variant);
+	max-width: 100%;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
-	min-width: 0;
+	cursor: pointer;
 }
 
 .media-type {
@@ -1354,9 +1345,10 @@ textarea:focus-visible {
 }
 
 .record-title {
-	font-size: 14px;
+	font-size: 15px;
 	color: var(--on-surface);
-	line-height: 1.45;
+	line-height: 1.55;
+	padding: 2px 0 4px;
 	display: -webkit-box;
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 2;

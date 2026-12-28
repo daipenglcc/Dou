@@ -989,38 +989,41 @@
 			const authorId = String(item.author_id || '').trim()
 			let authorRow = null
 			if (authorName || authorId) {
-				authorRow = document.createElement('span')
+				authorRow = document.createElement('div')
 				authorRow.className = 'record-author'
-				authorRow.title = '点击复制作者信息'
-				authorRow.setAttribute('role', 'button')
-				authorRow.tabIndex = 0
+
+				const bindCopySpan = (node, value, toastMsg) => {
+					node.setAttribute('role', 'button')
+					node.tabIndex = 0
+					const onCopy = async (e) => {
+						e.stopPropagation()
+						showToast((await copyToClipboard(value)) ? toastMsg : '复制失败')
+					}
+					node.addEventListener('click', onCopy)
+					node.addEventListener('keydown', (e) => {
+						if (e.key === 'Enter' || e.key === ' ') {
+							e.preventDefault()
+							onCopy(e)
+						}
+					})
+				}
+
 				if (authorName) {
 					const nameEl = document.createElement('span')
 					nameEl.className = 'record-author-name'
+					nameEl.title = '点击复制作者信息'
 					nameEl.textContent = authorName
+					bindCopySpan(nameEl, authorName, '已复制作者信息')
 					authorRow.appendChild(nameEl)
 				}
 				if (authorId) {
 					const idEl = document.createElement('span')
 					idEl.className = 'record-author-id'
+					idEl.title = '点击复制作者平台号'
 					idEl.textContent = `@${authorId}`
+					bindCopySpan(idEl, authorId, '已复制作者平台号')
 					authorRow.appendChild(idEl)
 				}
-				const copyAuthorInfo = (e) => {
-					e.stopPropagation()
-					const textToCopy =
-						authorName && authorId
-							? `${authorName} (@${authorId})`
-							: authorName || `@${authorId}`
-					copyText(textToCopy, '作者信息')
-				}
-				authorRow.addEventListener('click', copyAuthorInfo)
-				authorRow.addEventListener('keydown', (e) => {
-					if (e.key === 'Enter' || e.key === ' ') {
-						e.preventDefault()
-						copyAuthorInfo(e)
-					}
-				})
 			}
 
 			const title = document.createElement('div')
