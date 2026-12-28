@@ -30,6 +30,10 @@ body {
 	line-height: 1.5;
 }
 
+body.page-records {
+	overscroll-behavior-y: contain;
+}
+
 button {
 	font-family: inherit;
 	border: none;
@@ -59,10 +63,9 @@ textarea:focus-visible {
 
 /* ── Lucide 统一线性图标规范 ── */
 .lucide {
-	display: inline-block;
+	display: block;
 	width: 1em;
 	height: 1em;
-	vertical-align: middle;
 	fill: none;
 	stroke: currentColor;
 	stroke-width: 2;
@@ -160,11 +163,25 @@ textarea:focus-visible {
 	border-radius: 10px;
 	font-size: 14px;
 	font-weight: 600;
+	line-height: 1.2;
 	color: var(--primary);
 }
 
 .btn-back-nav:hover {
 	background: rgba(112, 42, 225, 0.08);
+}
+
+.is-spinning {
+	animation: lucide-spin 0.85s linear infinite;
+}
+
+@keyframes lucide-spin {
+	from {
+		transform: rotate(0deg);
+	}
+	to {
+		transform: rotate(360deg);
+	}
 }
 
 .header-placeholder {
@@ -209,6 +226,7 @@ textarea:focus-visible {
 .section-title-text {
 	font-size: 20px;
 	font-weight: 700;
+	line-height: 1.2;
 	color: var(--on-surface);
 }
 
@@ -222,6 +240,7 @@ textarea:focus-visible {
 	border-radius: 20px;
 	font-size: 13px;
 	font-weight: 600;
+	line-height: 1.2;
 	transition: background 0.15s;
 }
 
@@ -302,6 +321,7 @@ textarea:focus-visible {
 	gap: 4px;
 	font-size: 13px;
 	font-weight: 600;
+	line-height: 1.2;
 	padding: 6px 12px;
 	border-radius: 16px;
 	transition: opacity 0.15s, background 0.15s;
@@ -338,6 +358,7 @@ textarea:focus-visible {
 	gap: 8px;
 	font-size: 16px;
 	font-weight: 700;
+	line-height: 1.2;
 	box-shadow: 0 8px 24px rgba(112, 42, 225, 0.25);
 	user-select: none;
 	transition: transform 0.2s, box-shadow 0.2s, opacity 0.2s;
@@ -391,6 +412,7 @@ textarea:focus-visible {
 .example-card-title {
 	font-size: 14px;
 	font-weight: 700;
+	line-height: 1.2;
 	color: var(--on-surface);
 }
 
@@ -435,26 +457,16 @@ textarea:focus-visible {
 	background: rgba(112, 42, 225, 0.05);
 }
 
-.example-platform:hover .example-platform-name,
-.example-platform-active .example-platform-name {
+.example-platform:hover .example-platform-name {
 	color: var(--primary);
 }
 
 .example-platform-name {
 	font-size: 14px;
 	font-weight: 600;
+	line-height: 1.2;
 	color: var(--on-surface);
 	transition: color 0.15s;
-}
-
-.example-current-tag {
-	font-size: 10px;
-	font-weight: 600;
-	color: var(--primary);
-	background: rgba(112, 42, 225, 0.1);
-	padding: 1px 6px;
-	border-radius: 9999px;
-	line-height: 1.5;
 }
 
 .example-actions {
@@ -471,6 +483,7 @@ textarea:focus-visible {
 	border-radius: 9999px;
 	font-size: 12px;
 	font-weight: 600;
+	line-height: 1.2;
 	transition: transform 0.15s, opacity 0.15s;
 }
 
@@ -546,7 +559,7 @@ textarea:focus-visible {
 }
 
 .bento-card-title-tertiary {
-	color: #004d5c;
+	color: var(--on-surface);
 }
 
 .bento-card-desc {
@@ -570,6 +583,7 @@ textarea:focus-visible {
 .tutorial-title {
 	font-size: 20px;
 	font-weight: 700;
+	line-height: 1.2;
 	color: var(--on-surface);
 	letter-spacing: -0.25px;
 }
@@ -583,7 +597,7 @@ textarea:focus-visible {
 
 .step-item {
 	display: flex;
-	align-items: flex-start;
+	align-items: center;
 	gap: 14px;
 	padding: 18px 20px;
 	background: var(--white);
@@ -603,6 +617,7 @@ textarea:focus-visible {
 	justify-content: center;
 	font-size: 15px;
 	font-weight: 700;
+	line-height: 1;
 	flex-shrink: 0;
 	box-shadow: 0 4px 12px rgba(112, 42, 225, 0.2);
 }
@@ -612,53 +627,58 @@ textarea:focus-visible {
 	font-weight: 500;
 	color: var(--on-surface);
 	line-height: 1.6;
-	padding-top: 4px;
 	flex: 1;
 }
 
-/* ── 常见问题（原生 <details> 手风琴卡片） ── */
+/* ── 常见问题（独立卡片手风琴，与使用教程同源设计语言） ── */
 .faq-section {
-	margin-bottom: 8px;
+	margin-bottom: 12px;
 }
 
 .faq-header {
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	margin-bottom: 14px;
+	margin-bottom: 16px;
 	color: var(--primary);
 }
 
 .faq-title {
 	font-size: 20px;
 	font-weight: 700;
+	line-height: 1.2;
 	color: var(--on-surface);
 	letter-spacing: -0.25px;
 }
 
-.faq-card {
-	background: var(--white);
-	border-radius: 22px;
-	border: 1px solid rgba(112, 42, 225, 0.08);
-	box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
-	overflow: hidden;
+.faq-list {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
 }
 
 .faq-item {
-	border-bottom: 1px solid rgba(171, 173, 175, 0.16);
+	background: var(--white);
+	border-radius: 24px;
+	border: 1px solid rgba(112, 42, 225, 0.08);
+	box-shadow: 0 2px 10px rgba(0, 0, 0, 0.035);
+	overflow: hidden;
+	transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.faq-item:last-child {
-	border-bottom: none;
+.faq-item[open] {
+	border-color: rgba(112, 42, 225, 0.22);
+	box-shadow: 0 4px 16px rgba(112, 42, 225, 0.08);
 }
 
 .faq-summary {
 	list-style: none;
 	display: flex;
 	align-items: center;
-	gap: 8px;
-	padding: 15px 18px;
-	font-size: 14px;
+	justify-content: space-between;
+	gap: 14px;
+	padding: 20px 22px;
+	font-size: 15px;
 	font-weight: 600;
 	color: var(--on-surface);
 	cursor: pointer;
@@ -671,7 +691,7 @@ textarea:focus-visible {
 }
 
 .faq-summary:hover {
-	background: rgba(112, 42, 225, 0.03);
+	background: rgba(112, 42, 225, 0.025);
 }
 
 .faq-summary:focus-visible {
@@ -679,13 +699,35 @@ textarea:focus-visible {
 	outline-offset: -2px;
 }
 
-.faq-chevron {
+.faq-question {
+	flex: 1;
+	min-width: 0;
+	line-height: 1.5;
+}
+
+.faq-chevron-wrap {
+	width: 28px;
+	height: 28px;
+	border-radius: 50%;
+	background: rgba(112, 42, 225, 0.07);
 	color: var(--primary);
-	rotate: -90deg;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	transition: background 0.2s ease;
+}
+
+.faq-item[open] > .faq-summary .faq-chevron-wrap {
+	background: rgba(112, 42, 225, 0.14);
+}
+
+.faq-chevron {
+	rotate: 0deg;
 }
 
 .faq-item[open] > .faq-summary .faq-chevron {
-	rotate: 0deg;
+	rotate: 180deg;
 }
 
 .faq-item::details-content {
@@ -708,10 +750,15 @@ textarea:focus-visible {
 	}
 }
 
+.faq-answer-wrap {
+	padding: 0 22px 20px;
+}
+
 .faq-answer {
-	padding: 0 18px 15px 40px;
-	font-size: 13px;
-	line-height: 1.65;
+	padding-top: 14px;
+	border-top: 1px dashed rgba(171, 173, 175, 0.24);
+	font-size: 14px;
+	line-height: 1.7;
 	color: var(--on-surface-variant);
 }
 
@@ -799,6 +846,7 @@ textarea:focus-visible {
 	border-radius: 16px;
 	font-size: 12px;
 	font-weight: 700;
+	line-height: 1.2;
 	flex-shrink: 0;
 	display: inline-flex;
 	align-items: center;
@@ -850,11 +898,13 @@ textarea:focus-visible {
 	display: flex;
 	align-items: center;
 	gap: 3px;
+	line-height: 1.2;
 	color: #9b6ddb;
 }
 
 .stat-name {
 	font-size: 11px;
+	line-height: 1.2;
 	color: var(--on-surface-variant);
 }
 
@@ -881,6 +931,7 @@ textarea:focus-visible {
 .section-title {
 	font-size: 16px;
 	font-weight: 700;
+	line-height: 1.2;
 	color: var(--on-surface);
 }
 
@@ -888,15 +939,17 @@ textarea:focus-visible {
 	display: inline-flex;
 	align-items: center;
 	gap: 5px;
+	height: 26px;
+	padding: 0 9px;
 	background: rgba(112, 42, 225, 0.06);
 	border-radius: 9999px;
-	padding: 4px 9px;
 	flex-shrink: 0;
 }
 
 .platform-source-text {
 	font-size: 11px;
 	font-weight: 500;
+	line-height: 1.2;
 	color: var(--on-surface-variant);
 }
 
@@ -904,13 +957,16 @@ textarea:focus-visible {
 .btn-save-cover {
 	display: inline-flex;
 	align-items: center;
+	justify-content: center;
 	gap: 5px;
-	padding: 5px 12px;
+	height: 28px;
+	padding: 0 12px;
 	border-radius: 9999px;
 	background: rgba(112, 42, 225, 0.09);
 	color: var(--primary);
 	font-size: 12px;
 	font-weight: 600;
+	line-height: 1.2;
 	transition: background 0.15s;
 }
 
@@ -967,6 +1023,7 @@ textarea:focus-visible {
 	gap: 4px;
 	font-size: 13px;
 	font-weight: 600;
+	line-height: 1.2;
 	color: var(--primary);
 }
 
@@ -1076,9 +1133,66 @@ textarea:focus-visible {
 	align-items: center;
 	justify-content: center;
 	gap: 6px;
+	line-height: 1.2;
 }
 
 /* ── 历史记录页 (pages/records/records 1:1 DouMP) ── */
+.ptr-indicator {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	height: 0;
+	opacity: 0;
+	overflow: hidden;
+	color: var(--primary);
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.2;
+	user-select: none;
+	pointer-events: none;
+}
+
+.ptr-indicator.is-settling {
+	transition: height 0.24s ease, opacity 0.2s ease, margin-bottom 0.24s ease;
+}
+
+.ptr-indicator.is-refreshing {
+	margin-bottom: 10px;
+}
+
+.ptr-indicator.is-done {
+	color: var(--primary);
+	margin-bottom: 8px;
+}
+
+.ptr-done {
+	color: var(--primary);
+}
+
+.ptr-arrow {
+	transition: transform 0.2s ease;
+}
+
+.ptr-indicator.is-ready .ptr-arrow {
+	transform: rotate(180deg);
+}
+
+.ptr-spin {
+	animation: lucide-spin 0.85s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.ptr-indicator.is-settling,
+	.ptr-arrow {
+		transition: none;
+	}
+	.ptr-spin,
+	.is-spinning {
+		animation: none;
+	}
+}
+
 .records-list {
 	display: flex;
 	flex-direction: column;
@@ -1122,6 +1236,19 @@ textarea:focus-visible {
 	color: var(--on-surface);
 }
 
+.record-mine-tag {
+	display: inline-flex;
+	align-items: center;
+	padding: 2px 7px;
+	border-radius: 9999px;
+	font-size: 10px;
+	font-weight: 700;
+	line-height: 1.4;
+	white-space: nowrap;
+	background: rgba(245, 158, 11, 0.14);
+	color: #b45309;
+}
+
 .media-type {
 	display: inline-flex;
 	align-items: center;
@@ -1148,14 +1275,46 @@ textarea:focus-visible {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
+	gap: 8px;
 	width: 100%;
 	border-top: 1px dashed rgba(171, 173, 175, 0.22);
 	padding-top: 10px;
 }
 
+.record-meta {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+
 .record-time {
 	font-size: 11px;
 	color: var(--on-surface-variant);
+	white-space: nowrap;
+}
+
+.record-source-tag {
+	display: inline-flex;
+	align-items: center;
+	padding: 2px 7px;
+	border-radius: 9999px;
+	font-size: 10px;
+	font-weight: 600;
+	line-height: 1.4;
+	white-space: nowrap;
+	background: rgba(89, 92, 94, 0.08);
+	color: var(--on-surface-variant);
+}
+
+.record-source-mp {
+	background: rgba(7, 193, 96, 0.1);
+	color: #079c4d;
+}
+
+.record-source-web {
+	background: rgba(0, 101, 118, 0.09);
+	color: var(--tertiary);
 }
 
 .btn-reparse {
@@ -1192,21 +1351,72 @@ textarea:focus-visible {
 	justify-content: center;
 	align-items: center;
 	padding: 18px 0 8px;
-	font-size: 13px;
-	color: var(--on-surface-variant);
+	font-size: 12px;
+	color: #8a8e94;
 }
 
-.btn-retry {
-	background: rgba(112, 42, 225, 0.08);
+.load-more-status {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
 	color: var(--primary);
+	font-size: 12px;
+	font-weight: 500;
+}
+
+.load-more-hint {
+	font-size: 12px;
+	color: #9aa0a6;
+	padding: 4px 12px;
+	background: transparent;
+}
+
+.load-more-end {
+	font-size: 12px;
+	color: #a0a4aa;
+}
+
+.btn-load-more-retry {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--primary);
+	padding: 5px 12px;
+	border-radius: 9999px;
+	background: transparent;
+}
+
+.btn-load-more-retry:hover {
+	background: rgba(112, 42, 225, 0.06);
+}
+
+/* 仅用于首次加载失败空页的精致重试胶囊 */
+.btn-retry {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	margin-top: 6px;
+	padding: 9px 22px;
+	border-radius: 9999px;
+	background: var(--white);
+	color: var(--primary);
+	border: 1px solid rgba(112, 42, 225, 0.22);
+	box-shadow: 0 4px 14px rgba(112, 42, 225, 0.1);
 	font-size: 13px;
 	font-weight: 600;
-	padding: 6px 16px;
-	border-radius: 16px;
+	transition: transform 0.15s, background 0.15s, box-shadow 0.15s;
 }
 
 .btn-retry:hover {
-	background: rgba(112, 42, 225, 0.14);
+	background: rgba(112, 42, 225, 0.04);
+	box-shadow: 0 6px 18px rgba(112, 42, 225, 0.14);
+}
+
+.btn-retry:active {
+	transform: scale(0.96);
 }
 
 .skeleton-card {

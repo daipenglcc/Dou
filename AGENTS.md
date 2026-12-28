@@ -82,7 +82,7 @@ cf-worker/worker.js                ← 极简流式代理 + 边缘抓取中继 +
 
 本地 SQLite（Node 22 内置 `node:sqlite`，开启 WAL 模式），由 `src/utils/db.js` 管理，默认路径 `data/dou.sqlite`（可通过环境变量 `SQLITE_PATH` 自定义；Docker 部署挂载 `/app/data`）：
 
-- `parse_records`：`id`, `openid`, `platform`, `media_type`, `url`, `title`, `created_at`
+- `parse_records`：`id`, `openid`, `platform`, `media_type`, `client_source`, `url`, `title`, `created_at`
 - `proxy_fallback_domains`：`id`, `host`, `platform`, `media_type`, `source`, `reason`, `sample_url`, `hit_count`, `last_notified_at`, `created_at`, `updated_at`
 
 ## 维护与提交规范

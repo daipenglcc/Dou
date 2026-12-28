@@ -13,6 +13,7 @@ const {
 const { EXAMPLE_LINKS } = require('../utils/examples')
 const { getMpConfig, getPlatformMeta } = require('../utils/mpConfig')
 const { recordParsedDomainsAsync, getDomainStatsReport } = require('../utils/domainStats')
+const { getRecordsViewContext, formatRecordForViewer } = require('../utils/recordsPolicy')
 const {
 	DIRECT_DOMAINS,
 	getDownloadConfig,
@@ -57,13 +58,39 @@ function getBeijingTimestamp() {
 	return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 19).replace('T', ' ')
 }
 
-function insertParseRecord({ openid, platform, mediaType, url, title }) {
+function normalizeClientSource(rawSource, openid = '', userAgent = '') {
+	const normalized = String(rawSource || '')
+		.trim()
+		.toLowerCase()
+	if (['mp', 'miniprogram', 'miniapp', 'wxmp'].includes(normalized)) return 'mp'
+	if (['web', 'h5', 'pc', 'browser'].includes(normalized)) return 'web'
+	if (
+		String(userAgent || '')
+			.toLowerCase()
+			.includes('miniprogram')
+	) {
+		return 'mp'
+	}
+	const oid = String(openid || '').trim()
+	if (oid.startsWith('web_')) return 'web'
+	if (oid) return 'mp'
+	return 'web'
+}
+
+function getClientSourceLabel(source) {
+	if (source === 'mp') return '小程序'
+	if (source === 'web') return '网页端'
+	return ''
+}
+
+function insertParseRecord({ openid, platform, mediaType, clientSource, url, title }) {
 	return dbQuery(
-		'INSERT INTO parse_records (openid, platform, media_type, url, title, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+		'INSERT INTO parse_records (openid, platform, media_type, client_source, url, title, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
 		[
 			openid,
 			platform || 'unknown',
 			mediaType || 'unknown',
+			normalizeClientSource(clientSource, openid),
 			url,
 			title || '',
 			getBeijingTimestamp()
@@ -254,16 +281,19 @@ function setParseCache(key, payload) {
 	parseCache.set(key, { payload, expiresAt: Date.now() + PARSE_CACHE_TTL_MS })
 }
 
-function recordParseAsync({ openid, platform, mediaType, url, title }) {
+function recordParseAsync({ openid, platform, mediaType, clientSource, url, title }) {
 	if (!openid) return
-	insertParseRecord({ openid, platform, mediaType, url, title }).catch((dbError) => {
-		console.error('Failed to insert parse record:', dbError.message)
-	})
+	insertParseRecord({ openid, platform, mediaType, clientSource, url, title }).catch(
+		(dbError) => {
+			console.error('Failed to insert parse record:', dbError.message)
+		}
+	)
 }
 
 // POST /api/parse — 多平台链接解析（单一业务入口，自带 5 分钟内存缓存 + 异步写库）
 router.post('/parse', async (ctx) => {
-	const { shareLink, shareText, openid } = ctx.request.body || {}
+	const body = ctx.request.body || {}
+	const { shareLink, shareText, openid } = body
 	if (!shareLink && !shareText) {
 		ctx.status = 400
 		ctx.body = { success: false, error: '请提供 shareLink 或 shareText 参数' }
@@ -271,10 +301,14 @@ router.post('/parse', async (ctx) => {
 	}
 
 	const inputText = shareLink || shareText
-	const isDirectMode = String(ctx.request.body.direct) === '1' || String(ctx.query.direct) === '1'
-	const noCache = String(ctx.request.body.nocache) === '1' || String(ctx.query.nocache) === '1'
-	const skipStats =
-		String(ctx.request.body.skipStats) === '1' || String(ctx.query.skipStats) === '1'
+	const clientSource = normalizeClientSource(
+		body.source || body.clientSource || body.client_source || ctx.query.source,
+		openid,
+		ctx.get('user-agent')
+	)
+	const isDirectMode = String(body.direct) === '1' || String(ctx.query.direct) === '1'
+	const noCache = String(body.nocache) === '1' || String(ctx.query.nocache) === '1'
+	const skipStats = String(body.skipStats) === '1' || String(ctx.query.skipStats) === '1'
 	const cacheKey = buildParseCacheKey(inputText, isDirectMode)
 
 	if (!noCache && cacheKey) {
@@ -289,6 +323,7 @@ router.post('/parse', async (ctx) => {
 				openid,
 				platform: cached.data?.platform,
 				mediaType: cached.data?.project?.type,
+				clientSource,
 				url: inputText,
 				title: cached.data?.project?.title || cached.data?.project?.desc
 			})
@@ -331,6 +366,7 @@ router.post('/parse', async (ctx) => {
 			openid,
 			platform: videoInfo.platform,
 			mediaType: videoInfo.project?.type,
+			clientSource,
 			url: inputText,
 			title: videoInfo.project?.title || videoInfo.project?.desc
 		})
@@ -400,7 +436,7 @@ router.get('/wechat/login', async (ctx) => {
 	}
 })
 
-// GET /api/records — 分页获取解析记录（默认每页 100 条，支持 ?page=1&pageSize=20 上拉分页）
+// GET /api/records — 分页获取解析记录（默认普通用户仅看自己，特权 OpenID 看全部；所有标识由后端开关驱动）
 router.get('/records', async (ctx) => {
 	try {
 		const DEFAULT_PAGE_SIZE = 100
@@ -414,8 +450,28 @@ router.get('/records', async (ctx) => {
 				: DEFAULT_PAGE_SIZE
 		const offset = (page - 1) * pageSize
 
+		const viewCtx = getRecordsViewContext(ctx.query.openid)
+		// 非全量视角下未携带 openid 时直接返回空列表，严禁泄漏他人记录
+		if (!viewCtx.canViewAll && !viewCtx.openid) {
+			ctx.body = {
+				success: true,
+				data: [],
+				pagination: {
+					page,
+					pageSize,
+					hasMore: false
+				},
+				message: '获取成功'
+			}
+			return
+		}
+
 		// parse_records.created_at 存的是北京时间字符串（YYYY-MM-DD HH:MM:SS），格式化为带 +08:00 的 ISO-8601
-		// 多取 1 条用于准确判断 hasMore，避免全表 COUNT(*) 扫描开销；命中 idx_parse_records_created_id 索引
+		// 多取 1 条用于准确判断 hasMore；全量命中 idx_parse_records_created_id，单用户命中 idx_parse_records_openid_created_id
+		const whereClause = viewCtx.canViewAll ? '' : 'WHERE openid = ?'
+		const queryParams = viewCtx.canViewAll
+			? [pageSize + 1, offset]
+			: [viewCtx.openid, pageSize + 1, offset]
 		const result = await dbQuery(
 			`
 			SELECT
@@ -423,14 +479,16 @@ router.get('/records', async (ctx) => {
 				openid,
 				platform,
 				media_type,
+				client_source,
 				url,
 				title,
 				replace(created_at, ' ', 'T') || '+08:00' AS created_at
 			FROM parse_records
+			${whereClause}
 			ORDER BY parse_records.created_at DESC, id DESC
 			LIMIT ? OFFSET ?
 		`,
-			[pageSize + 1, offset]
+			queryParams
 		)
 		if (!result) {
 			ctx.status = 500
@@ -441,12 +499,13 @@ router.get('/records', async (ctx) => {
 		const rawRows = result.rows || []
 		const hasMore = rawRows.length > pageSize
 		const rows = rawRows.slice(0, pageSize).map((row) => {
-			const meta = getPlatformMeta(row.platform)
-			return {
-				...row,
-				platform_name: meta.name,
-				platform_icon: meta.icon
-			}
+			const platformMeta = getPlatformMeta(row.platform)
+			const clientSource = normalizeClientSource(row.client_source, row.openid)
+			return formatRecordForViewer(row, viewCtx, {
+				platformMeta,
+				clientSource,
+				clientSourceName: getClientSourceLabel(clientSource)
+			})
 		})
 
 		ctx.body = {
@@ -468,7 +527,8 @@ router.get('/records', async (ctx) => {
 
 // POST /api/records — 写入解析历史记录（供 Worker 边缘缓存命中时异步上报）
 router.post('/records', async (ctx) => {
-	const { openid, platform, media_type, url, title } = ctx.request.body || {}
+	const body = ctx.request.body || {}
+	const { openid, platform, media_type, url, title } = body
 	if (!openid || !url) {
 		ctx.status = 400
 		ctx.body = { success: false, error: '缺少 openid 或 url 参数' }
@@ -480,6 +540,7 @@ router.post('/records', async (ctx) => {
 			openid,
 			platform,
 			mediaType: media_type,
+			clientSource: body.source || body.client_source || body.clientSource,
 			url,
 			title
 		})

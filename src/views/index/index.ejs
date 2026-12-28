@@ -4,7 +4,9 @@
 <head>
 	<meta charset="utf-8" />
 	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-	<title><%= seo.title %></title>
+	<title>
+		<%= seo.title %>
+	</title>
 	<meta name="description" content="<%= seo.description %>" />
 	<meta name="keywords" content="<%= seo.keywords %>" />
 	<meta name="author" content="天天下载" />
@@ -12,56 +14,188 @@
 	<meta name="applicable-device" content="pc,mobile" />
 	<meta name="theme-color" content="#702ae1" />
 	<meta name="referrer" content="no-referrer" />
-	<% if (verification.baidu) { %><meta name="baidu-site-verification" content="<%= verification.baidu %>" /><% } %>
-	<% if (verification.bing) { %><meta name="msvalidate.01" content="<%= verification.bing %>" /><% } %>
-	<% if (verification.google) { %><meta name="google-site-verification" content="<%= verification.google %>" /><% } %>
-	<link rel="canonical" href="<%= canonicalUrl %>" />
-	<meta property="og:locale" content="zh_CN" />
-	<meta property="og:url" content="<%= canonicalUrl %>" />
-	<meta property="og:title" content="<%= seo.ogTitle %>" />
-	<meta property="og:description" content="<%= seo.ogDescription %>" />
-	<meta property="og:type" content="website" />
-	<meta property="og:image" content="<%= shareImageUrl %>" />
-	<meta property="og:site_name" content="天天下载" />
-	<meta name="twitter:card" content="summary_large_image" />
-	<meta name="twitter:title" content="<%= seo.ogTitle %>" />
-	<meta name="twitter:description" content="<%= seo.ogDescription %>" />
-	<meta name="twitter:image" content="<%= shareImageUrl %>" />
-	<script type="application/ld+json"><%- jsonLdJson %></script>
-	<link rel="icon" type="image/png" sizes="192x192" href="/images/icon-192.png?v=<%= assetVersion %>" />
-	<link rel="icon" href="/favicon.ico?v=2" sizes="any" />
-	<link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png?v=<%= assetVersion %>" />
-	<link rel="stylesheet" href="/css/index.css?v=<%= assetVersion %>" />
+	<% if (verification.baidu) { %>
+		<meta name="baidu-site-verification" content="<%= verification.baidu %>" />
+		<% } %>
+			<% if (verification.bing) { %>
+				<meta name="msvalidate.01" content="<%= verification.bing %>" />
+				<% } %>
+					<% if (verification.google) { %>
+						<meta name="google-site-verification" content="<%= verification.google %>" />
+						<% } %>
+							<link rel="canonical" href="<%= canonicalUrl %>" />
+							<meta property="og:locale" content="zh_CN" />
+							<meta property="og:url" content="<%= canonicalUrl %>" />
+							<meta property="og:title" content="<%= seo.ogTitle %>" />
+							<meta property="og:description" content="<%= seo.ogDescription %>" />
+							<meta property="og:type" content="website" />
+							<meta property="og:image" content="<%= shareImageUrl %>" />
+							<meta property="og:site_name" content="天天下载" />
+							<meta name="twitter:card" content="summary_large_image" />
+							<meta name="twitter:title" content="<%= seo.ogTitle %>" />
+							<meta name="twitter:description" content="<%= seo.ogDescription %>" />
+							<meta name="twitter:image" content="<%= shareImageUrl %>" />
+							<script type="application/ld+json"><%- jsonLdJson %></script>
+							<link rel="icon" type="image/png" sizes="192x192"
+								href="/images/icon-192.png?v=<%= assetVersion %>" />
+							<link rel="icon" href="/favicon.ico?v=2" sizes="any" />
+							<link rel="apple-touch-icon" sizes="180x180"
+								href="/images/apple-touch-icon.png?v=<%= assetVersion %>" />
+							<link rel="stylesheet" href="/css/index.css?v=<%= assetVersion %>" />
 </head>
 
 <body>
 	<!-- 官方 Lucide Icons SVG Symbol Sprite（0 外部请求） -->
 	<svg class="svg-sprite" aria-hidden="true">
-		<symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></symbol>
-		<symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
-		<symbol id="i-link-2" viewBox="0 0 24 24"><path d="M9 17H7A5 5 0 0 1 7 7h2" /><path d="M15 7h2a5 5 0 1 1 0 10h-2" /><line x1="8" x2="16" y1="12" y2="12" /></symbol>
-		<symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l4 2" /></symbol>
-		<symbol id="i-clipboard-paste" viewBox="0 0 24 24"><path d="M12 14h8" /><path d="M16 4h2a2 2 0 0 1 2 2v2.37" /><path d="m17 17 3-3-3-3" /><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-.37" /><rect x="8" y="2" width="8" height="4" rx="1" /></symbol>
-		<symbol id="i-eraser" viewBox="0 0 24 24"><path d="M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21" /><path d="m5.082 11.09 8.828 8.828" /></symbol>
-		<symbol id="i-zap" viewBox="0 0 24 24"><path d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z" /></symbol>
-		<symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z" /><path d="M20 2v4" /><path d="M22 4h-4" /><circle cx="4" cy="20" r="2" /></symbol>
-		<symbol id="i-circle-play" viewBox="0 0 24 24"><path d="M9 9.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997A1 1 0 0 1 9 14.996z" /><circle cx="12" cy="12" r="10" /></symbol>
-		<symbol id="i-image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /></symbol>
-		<symbol id="i-gauge" viewBox="0 0 24 24"><path d="m12 14 4-4" /><path d="M3.34 19a10 10 0 1 1 17.32 0" /></symbol>
-		<symbol id="i-film" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M7 3v18" /><path d="M3 7.5h4" /><path d="M3 12h18" /><path d="M3 16.5h4" /><path d="M17 3v18" /><path d="M17 7.5h4" /><path d="M17 16.5h4" /></symbol>
-		<symbol id="i-layers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" /><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" /><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" /></symbol>
-		<symbol id="i-wand-sparkles" viewBox="0 0 24 24"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72" /><path d="m14 7 3 3" /><path d="M5 6v4" /><path d="M19 14v4" /><path d="M10 2v2" /><path d="M7 8H3" /><path d="M21 16h-4" /><path d="M11 3H9" /></symbol>
-		<symbol id="i-circle-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5" /><path d="M12 17h.01" /></symbol>
-		<symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2" /><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></symbol>
-		<symbol id="i-thumbs-up" viewBox="0 0 24 24"><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88" /><path d="M7 10v12" /></symbol>
-		<symbol id="i-message-circle" viewBox="0 0 24 24"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719" /></symbol>
-		<symbol id="i-share-2" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><line x1="8.59" x2="15.42" y1="13.51" y2="17.49" /><line x1="15.41" x2="8.59" y1="6.51" y2="10.49" /></symbol>
-		<symbol id="i-star" viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z" /></symbol>
-		<symbol id="i-circle-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="m16 9-5.5 5.5L8 12" /></symbol>
-		<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol>
-		<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3" /><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" /></symbol>
-		<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></symbol>
-		<symbol id="i-inbox" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12" /><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11" /></symbol>
+		<symbol id="i-chevron-left" viewBox="0 0 24 24">
+			<path d="m15 18-6-6 6-6" />
+		</symbol>
+		<symbol id="i-chevron-down" viewBox="0 0 24 24">
+			<path d="m6 9 6 6 6-6" />
+		</symbol>
+		<symbol id="i-arrow-down" viewBox="0 0 24 24">
+			<path d="M12 5v14" />
+			<path d="m19 12-7 7-7-7" />
+		</symbol>
+		<symbol id="i-refresh-cw" viewBox="0 0 24 24">
+			<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+			<path d="M21 3v5h-5" />
+			<path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+			<path d="M8 16H3v5" />
+		</symbol>
+		<symbol id="i-link" viewBox="0 0 24 24">
+			<path d="m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13" />
+			<path d="m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11" />
+			<path d="m9 15 6-6" />
+		</symbol>
+		<symbol id="i-history" viewBox="0 0 24 24">
+			<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+			<path d="M3 3v5h5" />
+			<path d="M12 7v5l4 2" />
+		</symbol>
+		<symbol id="i-clipboard-paste" viewBox="0 0 24 24">
+			<path d="M12 14h8" />
+			<path d="M16 4h2a2 2 0 0 1 2 2v2.37" />
+			<path d="m17 17 3-3-3-3" />
+			<path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-.37" />
+			<rect x="8" y="2" width="8" height="4" rx="1" />
+		</symbol>
+		<symbol id="i-eraser" viewBox="0 0 24 24">
+			<path
+				d="M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21" />
+			<path d="m5.082 11.09 8.828 8.828" />
+		</symbol>
+		<symbol id="i-wand" viewBox="0 0 24 24">
+			<path d="M15 4V2" />
+			<path d="M15 16v-2" />
+			<path d="M8 9h2" />
+			<path d="M20 9h2" />
+			<path d="M17.8 11.8 19 13" />
+			<path d="M15 9h.01" />
+			<path d="M17.8 6.2 19 5" />
+			<path d="m3 21 9-9" />
+			<path d="M12.2 6.2 11 5" />
+		</symbol>
+		<symbol id="i-list-video" viewBox="0 0 24 24">
+			<path d="M21 5H3" />
+			<path d="M10 12H3" />
+			<path d="M10 19H3" />
+			<path d="M15 12.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997a1 1 0 0 1-1.517-.86z" />
+		</symbol>
+		<symbol id="i-circle-play" viewBox="0 0 24 24">
+			<path d="M9 9.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997A1 1 0 0 1 9 14.996z" />
+			<circle cx="12" cy="12" r="10" />
+		</symbol>
+		<symbol id="i-image" viewBox="0 0 24 24">
+			<rect width="18" height="18" x="3" y="3" rx="2" ry="2" />
+			<circle cx="9" cy="9" r="2" />
+			<path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
+		</symbol>
+		<symbol id="i-gauge" viewBox="0 0 24 24">
+			<path d="m12 14 4-4" />
+			<path d="M3.34 19a10 10 0 1 1 17.32 0" />
+		</symbol>
+		<symbol id="i-hd" viewBox="0 0 24 24">
+			<path d="M10 12H6" />
+			<path d="M10 15V9" />
+			<path d="M14 14.5a.5.5 0 0 0 .5.5h1a2.5 2.5 0 0 0 2.5-2.5v-1A2.5 2.5 0 0 0 15.5 9h-1a.5.5 0 0 0-.5.5z" />
+			<path d="M6 15V9" />
+			<rect x="2" y="5" width="20" height="14" rx="2" />
+		</symbol>
+		<symbol id="i-layers" viewBox="0 0 24 24">
+			<path
+				d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" />
+			<path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" />
+			<path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" />
+		</symbol>
+		<symbol id="i-wand-sparkles" viewBox="0 0 24 24">
+			<path
+				d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72" />
+			<path d="m14 7 3 3" />
+			<path d="M5 6v4" />
+			<path d="M19 14v4" />
+			<path d="M10 2v2" />
+			<path d="M7 8H3" />
+			<path d="M21 16h-4" />
+			<path d="M11 3H9" />
+		</symbol>
+		<symbol id="i-circle-help" viewBox="0 0 24 24">
+			<circle cx="12" cy="12" r="10" />
+			<path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5" />
+			<path d="M12 17h.01" />
+		</symbol>
+		<symbol id="i-copy" viewBox="0 0 24 24">
+			<rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+			<path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+		</symbol>
+		<symbol id="i-thumbs-up" viewBox="0 0 24 24">
+			<path
+				d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88" />
+			<path d="M7 10v12" />
+		</symbol>
+		<symbol id="i-message-circle" viewBox="0 0 24 24">
+			<path
+				d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719" />
+		</symbol>
+		<symbol id="i-messages-square" viewBox="0 0 24 24">
+			<path d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+			<path d="M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1" />
+		</symbol>
+		<symbol id="i-share-2" viewBox="0 0 24 24">
+			<circle cx="18" cy="5" r="3" />
+			<circle cx="6" cy="12" r="3" />
+			<circle cx="18" cy="19" r="3" />
+			<line x1="8.59" x2="15.42" y1="13.51" y2="17.49" />
+			<line x1="15.41" x2="8.59" y1="6.51" y2="10.49" />
+		</symbol>
+		<symbol id="i-star" viewBox="0 0 24 24">
+			<path
+				d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z" />
+		</symbol>
+		<symbol id="i-circle-check" viewBox="0 0 24 24">
+			<circle cx="12" cy="12" r="10" />
+			<path d="m16 9-5.5 5.5L8 12" />
+		</symbol>
+		<symbol id="i-circle" viewBox="0 0 24 24">
+			<circle cx="12" cy="12" r="10" />
+		</symbol>
+		<symbol id="i-check" viewBox="0 0 24 24">
+			<path d="M20 6 9 17l-5-5" />
+		</symbol>
+		<symbol id="i-download" viewBox="0 0 24 24">
+			<path d="M12 15V3" />
+			<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+			<path d="m7 10 5 5 5-5" />
+		</symbol>
+		<symbol id="i-x" viewBox="0 0 24 24">
+			<path d="M18 6 6 18" />
+			<path d="m6 6 12 12" />
+		</symbol>
+		<symbol id="i-inbox" viewBox="0 0 24 24">
+			<polyline points="22 12 16 12 14 15 10 15 8 12 2 12" />
+			<path
+				d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11" />
+		</symbol>
 	</svg>
 
 	<div class="container">
@@ -69,12 +203,16 @@
 		<header class="header">
 			<div class="header-inner">
 				<button id="btn-back" type="button" class="btn-back-nav" hidden>
-					<svg class="lucide lucide-md" aria-hidden="true"><use href="#i-chevron-left" /></svg>
+					<svg class="lucide lucide-md" aria-hidden="true">
+						<use href="#i-chevron-left" />
+					</svg>
 					<span>返回</span>
 				</button>
 				<a href="/" class="header-title-box header-brand" aria-label="天天下载首页">
 					<span class="header-title">天天下载</span>
-					<span class="header-subtitle"><%= seo.headerSubtitle %></span>
+					<span class="header-subtitle">
+						<%= seo.headerSubtitle %>
+					</span>
 				</a>
 			</div>
 		</header>
@@ -88,77 +226,105 @@
 				<section class="hero-section" aria-label="链接解析">
 					<div class="section-title-bar">
 						<div class="title-left">
-							<svg class="lucide lucide-md" aria-hidden="true"><use href="#i-link-2" /></svg>
-							<h1 class="section-title-text"><%= seo.h1Text %></h1>
+							<svg class="lucide lucide-md" aria-hidden="true">
+								<use href="#i-link" />
+							</svg>
+							<h1 class="section-title-text">
+								<%= seo.h1Text %>
+							</h1>
 						</div>
 						<button id="btn-history" type="button" class="btn-history">
-							<svg class="lucide lucide-sm" aria-hidden="true"><use href="#i-history" /></svg>
-							<span>历史记录</span>
+							<svg class="lucide lucide-sm" aria-hidden="true">
+								<use href="#i-history" />
+							</svg>
+							<span>解析记录</span>
 						</button>
 					</div>
 
 					<div class="input-wrap">
 						<div class="input-box">
-							<textarea id="share-input" class="link-input" aria-label="分享链接输入框" placeholder="<%= seo.inputPlaceholder %>"></textarea>
+							<textarea id="share-input" class="link-input" aria-label="分享链接输入框"
+								placeholder="<%= seo.inputPlaceholder %>"></textarea>
 
 							<div class="input-btns">
 								<button id="btn-about" type="button" class="platform-logos" aria-label="查看支持平台与工具说明">
 									<% mpConfig.platforms.forEach(function (p) { %>
-									<img class="platform-logo" src="<%= p.icon %>" alt="<%= p.name %>" width="20" height="20" />
-									<% }) %>
+										<img class="platform-logo" src="<%= p.icon %>" alt="<%= p.name %>" width="20"
+											height="20" />
+										<% }) %>
 								</button>
 								<button id="btn-paste" type="button" class="btn-paste">
-									<svg class="lucide lucide-sm" aria-hidden="true"><use href="#i-clipboard-paste" /></svg>
+									<svg class="lucide lucide-sm" aria-hidden="true">
+										<use href="#i-clipboard-paste" />
+									</svg>
 									<span>粘贴</span>
 								</button>
 								<button id="btn-clear" type="button" class="btn-clear">
-									<svg class="lucide lucide-sm" aria-hidden="true"><use href="#i-eraser" /></svg>
+									<svg class="lucide lucide-sm" aria-hidden="true">
+										<use href="#i-eraser" />
+									</svg>
 									<span>清空</span>
 								</button>
 							</div>
 						</div>
 
 						<button id="btn-parse" type="button" class="btn-parse">
-							<svg class="lucide lucide-md" aria-hidden="true"><use href="#i-zap" /></svg>
+							<svg class="lucide lucide-md" aria-hidden="true">
+								<use href="#i-wand" />
+							</svg>
 							<span id="btn-parse-text">立即解析</span>
 						</button>
 
 						<% if (mpConfig.notice) { %>
-						<p class="parse-notice-tip"><%= mpConfig.notice %></p>
-						<% } %>
+							<p class="parse-notice-tip">
+								<%= mpConfig.notice %>
+							</p>
+							<% } %>
 
-						<!-- 各平台快捷示例卡片（带平台落地页站内互链） -->
-						<% if (exampleGroups.length > 0) { %>
-						<section class="example-card" aria-label="各平台快捷示例">
-							<div class="example-card-header">
-								<div class="example-card-title-wrap">
-									<svg class="lucide lucide-sm" aria-hidden="true"><use href="#i-sparkles" /></svg>
-									<h2 class="example-card-title">快捷示例</h2>
-								</div>
-								<span class="example-card-tip">点击一键解析体验</span>
-							</div>
+								<!-- 各平台快捷示例卡片（带平台落地页站内互链） -->
+								<% if (exampleGroups.length> 0) { %>
+									<section class="example-card" aria-label="各平台快捷示例">
+										<div class="example-card-header">
+											<div class="example-card-title-wrap">
+												<svg class="lucide lucide-sm" aria-hidden="true">
+													<use href="#i-list-video" />
+												</svg>
+												<h2 class="example-card-title">快捷示例</h2>
+											</div>
+											<span class="example-card-tip">点击一键解析体验</span>
+										</div>
 
-							<ul class="example-list" id="example-list">
-								<% exampleGroups.forEach(function (group) { %>
-								<li class="example-row">
-									<a class="example-platform<%= group.isCurrent ? ' example-platform-active' : '' %>" href="<%= group.path %>" title="<%= group.platformName %>无水印下载">
-										<img class="platform-logo" src="<%= group.icon %>" alt="<%= group.platformName %>" width="20" height="20" />
-										<span class="example-platform-name"><%= group.platformName %></span>
-										<% if (group.isCurrent) { %><span class="example-current-tag">当前</span><% } %>
-									</a>
-									<div class="example-actions">
-										<% group.items.forEach(function (btn) { %>
-										<button type="button" class="btn-example <%= btn.type === 'image' ? 'btn-example-image' : 'btn-example-video' %>" data-example-text="<%= btn.text %>">
-											<svg class="lucide lucide-sm" aria-hidden="true"><use href="<%= btn.type === 'image' ? '#i-image' : '#i-circle-play' %>" /></svg>
-											<span><%= btn.shortLabel %></span>
-										</button>
-										<% }) %>
-									</div>
-								</li>
-								<% }) %>
-							</ul>
-						</section>
-						<% } %>
+										<ul class="example-list" id="example-list">
+											<% exampleGroups.forEach(function (group) { %>
+												<li class="example-row">
+													<a class="example-platform" href="<%= group.path %>"
+														title="<%= group.platformName %>无水印下载">
+														<img class="platform-logo" src="<%= group.icon %>"
+															alt="<%= group.platformName %>" width="20" height="20" />
+														<span class="example-platform-name">
+															<%= group.platformName %>
+														</span>
+													</a>
+													<div class="example-actions">
+														<% group.items.forEach(function (btn) { %>
+															<button type="button"
+																class="btn-example <%= btn.type === 'image' ? 'btn-example-image' : 'btn-example-video' %>"
+																data-example-text="<%= btn.text %>">
+																<svg class="lucide lucide-sm" aria-hidden="true">
+																	<use
+																		href="<%= btn.type === 'image' ? '#i-image' : '#i-circle-play' %>" />
+																</svg>
+																<span>
+																	<%= btn.shortLabel %>
+																</span>
+															</button>
+															<% }) %>
+													</div>
+												</li>
+												<% }) %>
+										</ul>
+									</section>
+									<% } %>
 					</div>
 				</section>
 
@@ -166,7 +332,9 @@
 				<section class="bento-grid" aria-label="核心特性">
 					<article class="bento-card">
 						<div class="bento-icon-wrap bento-icon-primary">
-							<svg class="lucide lucide-xl" aria-hidden="true"><use href="#i-gauge" /></svg>
+							<svg class="lucide lucide-xl" aria-hidden="true">
+								<use href="#i-gauge" />
+							</svg>
 						</div>
 						<div class="bento-card-body">
 							<h2 class="bento-card-title">极速解析</h2>
@@ -176,7 +344,9 @@
 
 					<article class="bento-card">
 						<div class="bento-icon-wrap bento-icon-tertiary">
-							<svg class="lucide lucide-xl" aria-hidden="true"><use href="#i-film" /></svg>
+							<svg class="lucide lucide-xl" aria-hidden="true">
+								<use href="#i-hd" />
+							</svg>
 						</div>
 						<div class="bento-card-body">
 							<h2 class="bento-card-title bento-card-title-tertiary">原画品质</h2>
@@ -186,17 +356,23 @@
 
 					<article class="bento-card bento-full">
 						<div class="bento-icon-wrap bento-icon-primary">
-							<svg class="lucide lucide-xl" aria-hidden="true"><use href="#i-layers" /></svg>
+							<svg class="lucide lucide-xl" aria-hidden="true">
+								<use href="#i-layers" />
+							</svg>
 						</div>
 						<div class="bento-card-body">
 							<h2 class="bento-card-title">多平台支持</h2>
-							<p class="bento-card-desc"><%= mpConfig.multiPlatformDesc %></p>
+							<p class="bento-card-desc">
+								<%= mpConfig.multiPlatformDesc %>
+							</p>
 						</div>
 					</article>
 
 					<article class="bento-card bento-full">
 						<div class="bento-icon-wrap bento-icon-primary">
-							<svg class="lucide lucide-xl" aria-hidden="true"><use href="#i-wand-sparkles" /></svg>
+							<svg class="lucide lucide-xl" aria-hidden="true">
+								<use href="#i-wand-sparkles" />
+							</svg>
 						</div>
 						<div class="bento-card-body">
 							<h2 class="bento-card-title">无水印下载</h2>
@@ -208,37 +384,55 @@
 				<!-- 使用教程（按页面自动匹配对应平台步骤） -->
 				<section class="tutorial-section" aria-label="使用教程">
 					<div class="tutorial-header">
-						<svg class="lucide lucide-md" aria-hidden="true"><use href="#i-circle-help" /></svg>
+						<svg class="lucide lucide-md" aria-hidden="true">
+							<use href="#i-circle-help" />
+						</svg>
 						<h2 class="tutorial-title">使用教程</h2>
 					</div>
 
 					<ol class="steps-list">
 						<% seo.tutorialSteps.forEach(function (step, idx) { %>
-						<li class="step-item">
-							<div class="step-num" aria-hidden="true"><%= idx + 1 %></div>
-							<p class="step-text"><%= step %></p>
-						</li>
-						<% }) %>
+							<li class="step-item">
+								<div class="step-num" aria-hidden="true">
+									<%= idx + 1 %>
+								</div>
+								<p class="step-text">
+									<%= step %>
+								</p>
+							</li>
+							<% }) %>
 					</ol>
 				</section>
 
-				<!-- 常见问题（原生 <details> 手风琴卡片，与 JSON-LD FAQPage 严格同步） -->
+				<!-- 常见问题（独立卡片手风琴，与使用教程视觉语言统一并兼容 SEO 索引） -->
 				<section class="faq-section" aria-labelledby="faq-heading">
 					<div class="faq-header">
-						<svg class="lucide lucide-md" aria-hidden="true"><use href="#i-message-circle" /></svg>
+						<svg class="lucide lucide-md" aria-hidden="true">
+							<use href="#i-messages-square" />
+						</svg>
 						<h2 id="faq-heading" class="faq-title">常见问题</h2>
 					</div>
 
-					<div class="faq-card">
+					<div class="faq-list">
 						<% seo.faqs.forEach(function (item) { %>
-						<details class="faq-item">
-							<summary class="faq-summary">
-								<svg class="lucide lucide-sm faq-chevron" aria-hidden="true"><use href="#i-chevron-down" /></svg>
-								<span><%= item.q %></span>
-							</summary>
-							<p class="faq-answer"><%= item.a %></p>
-						</details>
-						<% }) %>
+							<details class="faq-item">
+								<summary class="faq-summary">
+									<span class="faq-question">
+										<%= item.q %>
+									</span>
+									<span class="faq-chevron-wrap" aria-hidden="true">
+										<svg class="lucide lucide-sm faq-chevron">
+											<use href="#i-chevron-down" />
+										</svg>
+									</span>
+								</summary>
+								<div class="faq-answer-wrap">
+									<p class="faq-answer">
+										<%= item.a %>
+									</p>
+								</div>
+							</details>
+							<% }) %>
 					</div>
 				</section>
 			</div>
@@ -256,7 +450,9 @@
 							<button id="detail-author-id" type="button" class="author-meta"></button>
 						</div>
 						<button id="btn-copy-author" type="button" class="btn-copy">
-							<svg class="lucide lucide-sm" aria-hidden="true"><use href="#i-copy" /></svg>
+							<svg class="lucide lucide-sm" aria-hidden="true">
+								<use href="#i-copy" />
+							</svg>
 							<span>复制文案</span>
 						</button>
 					</div>
@@ -268,22 +464,30 @@
 					<div class="stats-row">
 						<button type="button" class="stat-item" data-stat-key="digg_count" data-stat-label="点赞">
 							<span id="stat-digg" class="stat-label">0</span>
-							<span class="stat-meta"><svg class="lucide lucide-sm" aria-hidden="true"><use href="#i-thumbs-up" /></svg><span class="stat-name">点赞</span></span>
+							<span class="stat-meta"><svg class="lucide lucide-sm" aria-hidden="true">
+									<use href="#i-thumbs-up" />
+								</svg><span class="stat-name">点赞</span></span>
 						</button>
 						<div class="stat-divider" aria-hidden="true"></div>
 						<button type="button" class="stat-item" data-stat-key="comment_count" data-stat-label="评论">
 							<span id="stat-comment" class="stat-label">0</span>
-							<span class="stat-meta"><svg class="lucide lucide-sm" aria-hidden="true"><use href="#i-message-circle" /></svg><span class="stat-name">评论</span></span>
+							<span class="stat-meta"><svg class="lucide lucide-sm" aria-hidden="true">
+									<use href="#i-message-circle" />
+								</svg><span class="stat-name">评论</span></span>
 						</button>
 						<div class="stat-divider" aria-hidden="true"></div>
 						<button type="button" class="stat-item" data-stat-key="share_count" data-stat-label="分享">
 							<span id="stat-share" class="stat-label">0</span>
-							<span class="stat-meta"><svg class="lucide lucide-sm" aria-hidden="true"><use href="#i-share-2" /></svg><span class="stat-name">分享</span></span>
+							<span class="stat-meta"><svg class="lucide lucide-sm" aria-hidden="true">
+									<use href="#i-share-2" />
+								</svg><span class="stat-name">分享</span></span>
 						</button>
 						<div class="stat-divider" aria-hidden="true"></div>
 						<button type="button" class="stat-item" data-stat-key="collect_count" data-stat-label="收藏">
 							<span id="stat-collect" class="stat-label">0</span>
-							<span class="stat-meta"><svg class="lucide lucide-sm" aria-hidden="true"><use href="#i-star" /></svg><span class="stat-name">收藏</span></span>
+							<span class="stat-meta"><svg class="lucide lucide-sm" aria-hidden="true">
+									<use href="#i-star" />
+								</svg><span class="stat-name">收藏</span></span>
 						</button>
 					</div>
 				</section>
@@ -295,16 +499,20 @@
 							<h2 class="section-title">视频预览</h2>
 							<div id="video-platform-source" class="platform-source" hidden>
 								<span class="platform-source-text">来自</span>
-								<img id="video-platform-icon" class="platform-logo platform-logo-sm" src="" alt="" width="16" height="16" />
+								<img id="video-platform-icon" class="platform-logo platform-logo-sm" src="" alt=""
+									width="16" height="16" />
 							</div>
 						</div>
 						<button id="btn-save-cover" type="button" class="btn-save-cover" hidden>
-							<svg class="lucide lucide-sm" aria-hidden="true"><use href="#i-image" /></svg>
+							<svg class="lucide lucide-sm" aria-hidden="true">
+								<use href="#i-image" />
+							</svg>
 							<span id="btn-save-cover-text">保存封面</span>
 						</button>
 					</div>
 					<div class="video-card">
-						<video id="detail-video-player" class="video-player" preload="metadata" referrerpolicy="no-referrer" controls playsinline></video>
+						<video id="detail-video-player" class="video-player" preload="metadata"
+							referrerpolicy="no-referrer" controls playsinline></video>
 					</div>
 				</section>
 
@@ -316,11 +524,14 @@
 							<span class="stats-label">张图片已解析</span>
 							<div id="image-platform-source" class="platform-source" hidden>
 								<span class="platform-source-text">来自</span>
-								<img id="image-platform-icon" class="platform-logo platform-logo-sm" src="" alt="" width="16" height="16" />
+								<img id="image-platform-icon" class="platform-logo platform-logo-sm" src="" alt=""
+									width="16" height="16" />
 							</div>
 						</div>
 						<button id="btn-select-all" type="button" class="btn-select-all">
-							<svg class="lucide lucide-md" aria-hidden="true"><use href="#i-circle-check" /></svg>
+							<svg class="lucide lucide-md" aria-hidden="true">
+								<use id="btn-select-all-icon" href="#i-circle-check" />
+							</svg>
 							<span id="btn-select-all-text">取消全选</span>
 						</button>
 					</div>
@@ -328,8 +539,22 @@
 				</section>
 			</div>
 
-			<!-- ── 3. 历史记录页 ── -->
+			<!-- ── 3. 解析记录页 ── -->
 			<div id="view-records" hidden>
+				<div id="records-ptr" class="ptr-indicator" style="height:0;opacity:0;overflow:hidden"
+					aria-live="polite">
+					<svg id="ptr-arrow-icon" class="lucide lucide-sm ptr-arrow" aria-hidden="true">
+						<use href="#i-arrow-down" />
+					</svg>
+					<svg id="ptr-spin-icon" class="lucide lucide-sm ptr-spin" aria-hidden="true" hidden>
+						<use href="#i-refresh-cw" />
+					</svg>
+					<svg id="ptr-done-icon" class="lucide lucide-sm ptr-done" aria-hidden="true" hidden>
+						<use href="#i-circle-check" />
+					</svg>
+					<span id="ptr-text" class="ptr-text">下拉刷新</span>
+				</div>
+
 				<div id="records-skeleton" class="records-list" aria-busy="true" hidden>
 					<div class="skeleton-card"></div>
 					<div class="skeleton-card"></div>
@@ -338,18 +563,35 @@
 				</div>
 
 				<div id="records-empty" class="empty-state" hidden>
-					<svg class="lucide empty-icon" aria-hidden="true"><use href="#i-inbox" /></svg>
+					<svg class="lucide empty-icon" aria-hidden="true">
+						<use href="#i-inbox" />
+					</svg>
 					<p id="records-empty-desc" class="custom-empty-desc">暂无解析记录</p>
-					<button id="btn-records-retry" type="button" class="btn-retry" hidden>重新加载</button>
+					<button id="btn-records-retry" type="button" class="btn-retry" hidden>
+						<svg class="lucide lucide-sm" aria-hidden="true">
+							<use href="#i-refresh-cw" />
+						</svg>
+						<span>重新加载</span>
+					</button>
 				</div>
 
 				<div id="records-list" class="records-list" hidden></div>
 
 				<div id="records-sentinel" class="records-load-more" hidden>
-					<span id="records-more-loading" hidden>正在加载更多...</span>
-					<button id="btn-records-more-retry" type="button" class="btn-retry" hidden>加载失败，点击重试</button>
-					<button id="btn-records-more" type="button" class="btn-retry" hidden>上拉或点击加载更多</button>
-					<span id="records-no-more" hidden>— 没有更多记录了 —</span>
+					<span id="records-more-loading" class="load-more-status" hidden>
+						<svg class="lucide lucide-sm is-spinning" aria-hidden="true">
+							<use href="#i-refresh-cw" />
+						</svg>
+						<span>正在加载更多...</span>
+					</span>
+					<button id="btn-records-more-retry" type="button" class="btn-load-more-retry" hidden>
+						<svg class="lucide lucide-sm" aria-hidden="true">
+							<use href="#i-refresh-cw" />
+						</svg>
+						<span>加载失败，轻触重试</span>
+					</button>
+					<button id="btn-records-more" type="button" class="load-more-hint" hidden>上拉加载更多</button>
+					<span id="records-no-more" class="load-more-end" hidden>— 没有更多记录了 —</span>
 				</div>
 			</div>
 		</main>
@@ -358,11 +600,16 @@
 		<footer id="site-footer" class="site-footer">
 			<nav class="footer-nav" aria-label="平台专题导航">
 				<% seoNavLinks.forEach(function (nav) { %>
-				<a class="footer-nav-link<%= nav.key === seo.key ? ' is-active' : '' %>" href="<%= nav.path %>"<% if (nav.key === seo.key) { %> aria-current="page"<% } %>><%= nav.label %></a>
-				<% }) %>
+					<a class="footer-nav-link<%= nav.key === seo.key ? ' is-active' : '' %>" href="<%= nav.path %>" <%
+						if (nav.key===seo.key) { %> aria-current="page"<% } %>><%= nav.label %></a>
+					<% }) %>
 			</nav>
-			<p class="site-footer-title"><%= seo.footerTitle %></p>
-			<p class="site-footer-desc"><%= seo.footerDesc %></p>
+			<p class="site-footer-title">
+				<%= seo.footerTitle %>
+			</p>
+			<p class="site-footer-desc">
+				<%= seo.footerDesc %>
+			</p>
 			<noscript>
 				<p class="site-footer-noscript">提示：请开启浏览器 JavaScript 以使用在线解析与一键下载功能。</p>
 			</noscript>
@@ -374,7 +621,9 @@
 				<button id="btn-download-primary" type="button" class="btn-action-download">
 					<span id="download-progress-bar" class="btn-download-progress-bar" hidden></span>
 					<span class="btn-download-content">
-						<svg class="lucide lucide-md" aria-hidden="true"><use href="#i-download" /></svg>
+						<svg class="lucide lucide-md" aria-hidden="true">
+							<use href="#i-download" />
+						</svg>
 						<span id="btn-download-text">下载视频</span>
 					</span>
 				</button>
@@ -396,7 +645,9 @@
 				<img id="lightbox-img" class="lightbox-img" src="" alt="大图预览" />
 				<form method="dialog">
 					<button type="submit" class="lightbox-close" aria-label="关闭预览" autofocus>
-						<svg class="lucide lucide-md" aria-hidden="true"><use href="#i-x" /></svg>
+						<svg class="lucide lucide-md" aria-hidden="true">
+							<use href="#i-x" />
+						</svg>
 					</button>
 				</form>
 			</div>

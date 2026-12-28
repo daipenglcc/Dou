@@ -139,3 +139,15 @@ docker logs -f dou-api
 - **每日 `03:00`**：SQLite 热快照压缩备份并发送到邮箱（`DB_BACKUP_CRON` 可自定义）。
 - **每日 `15:00`**：全平台解析与直连自检并发送邮件报告（`HEALTH_CHECK_CRON` 可自定义）。
 - 如需临时关闭全部定时任务，启动容器时加 `-e ENABLE_SCHEDULER=false`。
+
+---
+
+## 五、解析记录特权与开关配置（后端统一控制，免小程序发版）
+
+特权微信 OpenID 与各项展示开关集中维护在 `src/utils/recordsPolicy.js` 的 `RECORDS_POLICY` 中（同时支持通过环境变量覆盖）：
+
+- `adminOpenids` / `ADMIN_OPENIDS`：特权微信 OpenID 列表
+- `scopeMode` / `RECORDS_SCOPE_MODE`：`self`（默认：普通用户仅看自己，特权看全量）/ `all`（全员看全量）
+- `showSourceTag` / `RECORDS_SHOW_SOURCE_TAG`：`admin`（默认：仅特权可见小程序/网页端标签）/ `all` / `off`
+- `showMineTag` / `RECORDS_SHOW_MINE_TAG`：`true`（默认：特权全量列表中标记自己解析的内容）/ `false`
+- `mineTagText` / `RECORDS_MINE_TAG_TEXT`：本人标识文字（默认 `我的`）

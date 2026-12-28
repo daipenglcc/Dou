@@ -5,6 +5,7 @@ const Router = require('koa-router')
 const bodyParser = require('koa-bodyparser')
 const views = require('koa-views')
 const serve = require('koa-static')
+const fs = require('fs')
 const path = require('path')
 const cron = require('node-cron')
 const videoRouter = require('./routes/video')
@@ -23,9 +24,27 @@ const {
 	getSiteVerificationMeta
 } = require('./utils/seoConfig')
 
-const ASSET_VERSION = '20261228v4'
+const IS_PROD = process.env.NODE_ENV === 'production'
+const PUBLIC_DIR = path.join(__dirname, '../public')
 
-function groupExamplesForView(list, platforms = [], focusPlatform = null) {
+function computeAssetVersion() {
+	const files = [path.join(PUBLIC_DIR, 'css/index.css'), path.join(PUBLIC_DIR, 'js/index.js')]
+	let latestMtime = 0
+	for (const f of files) {
+		try {
+			const m = Math.floor(fs.statSync(f).mtimeMs)
+			if (m > latestMtime) latestMtime = m
+		} catch {
+			// ignore
+		}
+	}
+	return latestMtime ? latestMtime.toString(36) : '20261228v11'
+}
+
+const PROD_ASSET_VERSION = computeAssetVersion()
+const getAssetVersion = () => (IS_PROD ? PROD_ASSET_VERSION : computeAssetVersion())
+
+function groupExamplesForView(list, platforms = []) {
 	const iconMap = {}
 	;(platforms || []).forEach((p) => {
 		if (p && p.key && p.icon) iconMap[p.key] = p.icon
@@ -38,7 +57,6 @@ function groupExamplesForView(list, platforms = [], focusPlatform = null) {
 				platform: item.platform,
 				platformName: item.platformName || item.platform,
 				path: `/${item.platform}`,
-				isCurrent: Boolean(focusPlatform && item.platform === focusPlatform),
 				icon: iconMap[item.platform] || `/images/app/${item.platform}.svg`,
 				items: []
 			}
@@ -51,9 +69,6 @@ function groupExamplesForView(list, platforms = [], focusPlatform = null) {
 			text: item.text
 		})
 	})
-	if (focusPlatform) {
-		groups.sort((a, b) => Number(b.isCurrent) - Number(a.isCurrent))
-	}
 	return groups
 }
 
@@ -66,11 +81,15 @@ initDB().catch((e) => console.error('[DB Init Warning]', e.message))
 app.use(views(path.join(__dirname, 'views'), { extension: 'ejs' }))
 app.use(async (ctx, next) => {
 	await next()
-	if (ctx.status === 200 && /^\/(?:css|js|images)\//.test(ctx.path) && ctx.query.v) {
-		ctx.set('Cache-Control', 'public, max-age=31536000, immutable')
+	if (ctx.status === 200 && /^\/(?:css|js|images)\//.test(ctx.path)) {
+		if (IS_PROD && ctx.query.v) {
+			ctx.set('Cache-Control', 'public, max-age=31536000, immutable')
+		} else if (!IS_PROD) {
+			ctx.set('Cache-Control', 'no-cache')
+		}
 	}
 })
-app.use(serve(path.join(__dirname, '../public'), { maxage: 7 * 24 * 60 * 60 * 1000 }))
+app.use(serve(PUBLIC_DIR, { maxage: IS_PROD ? 7 * 24 * 60 * 60 * 1000 : 0 }))
 app.use(bodyParser())
 
 function getCanonicalOrigin(ctx) {
@@ -94,7 +113,7 @@ async function renderLandingPage(ctx, platformKey = null) {
 	}
 	const mpConfig = getMpConfig()
 	const siteOrigin = getCanonicalOrigin(ctx)
-	const exampleGroups = groupExamplesForView(EXAMPLE_LINKS, mpConfig.platforms, seo.platformKey)
+	const exampleGroups = groupExamplesForView(EXAMPLE_LINKS, mpConfig.platforms)
 	const initialStateJson = JSON.stringify({
 		mpConfig: {
 			platforms: (mpConfig.platforms || []).map((p) => ({
@@ -119,7 +138,7 @@ async function renderLandingPage(ctx, platformKey = null) {
 		mpConfig,
 		exampleGroups,
 		initialStateJson,
-		assetVersion: ASSET_VERSION
+		assetVersion: getAssetVersion()
 	})
 }
 

@@ -10,12 +10,15 @@ const SCHEMA_SQL = `
 		openid TEXT NOT NULL,
 		platform TEXT DEFAULT NULL,
 		media_type TEXT DEFAULT NULL,
+		client_source TEXT DEFAULT NULL,
 		url TEXT,
 		title TEXT,
 		created_at TEXT DEFAULT (datetime('now', '+8 hours'))
 	);
 	CREATE INDEX IF NOT EXISTS idx_parse_records_created_id
 		ON parse_records (created_at DESC, id DESC);
+	CREATE INDEX IF NOT EXISTS idx_parse_records_openid_created_id
+		ON parse_records (openid, created_at DESC, id DESC);
 	CREATE TABLE IF NOT EXISTS proxy_fallback_domains (
 		id INTEGER PRIMARY KEY AUTOINCREMENT,
 		host TEXT NOT NULL UNIQUE,
@@ -48,6 +51,19 @@ function getDBPath() {
 	return process.env.SQLITE_PATH || DEFAULT_DB_PATH
 }
 
+function ensureParseRecordsSchema(activeDB) {
+	const cols = activeDB.prepare('PRAGMA table_info(parse_records)').all()
+	const hasClientSource = cols.some((col) => col.name === 'client_source')
+	if (!hasClientSource) {
+		activeDB.exec('ALTER TABLE parse_records ADD COLUMN client_source TEXT DEFAULT NULL;')
+	}
+	activeDB.exec(`
+		UPDATE parse_records
+		SET client_source = CASE WHEN openid LIKE 'web_%' THEN 'web' ELSE 'mp' END
+		WHERE client_source IS NULL OR client_source = '';
+	`)
+}
+
 function getDB() {
 	if (db) return db
 	const dbPath = getDBPath()
@@ -55,6 +71,7 @@ function getDB() {
 	db = new DatabaseSync(dbPath)
 	db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000;')
 	db.exec(SCHEMA_SQL)
+	ensureParseRecordsSchema(db)
 	return db
 }
 

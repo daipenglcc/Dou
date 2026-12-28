@@ -67,10 +67,12 @@
 			recordsPage: 1,
 			recordsHasMore: true,
 			recordsLoading: false,
+			recordsRefreshing: false,
 			recordsLoadingMore: false,
 			recordsLoadError: false,
 			recordsReqSeq: 0,
 			recordsObserver: null,
+			ptrDoneTimer: null,
 			toastTimer: null
 		}
 
@@ -113,12 +115,18 @@
 			imagePlatformSource: $('image-platform-source'),
 			imagePlatformIcon: $('image-platform-icon'),
 			btnSelectAll: $('btn-select-all'),
+			btnSelectAllIcon: $('btn-select-all-icon'),
 			btnSelectAllText: $('btn-select-all-text'),
 			imageGrid: $('detail-image-grid'),
 			btnDownload: $('btn-download-primary'),
 			downloadProgressBar: $('download-progress-bar'),
 			btnDownloadText: $('btn-download-text'),
 			// 历史记录页
+			recordsPtr: $('records-ptr'),
+			ptrArrowIcon: $('ptr-arrow-icon'),
+			ptrSpinIcon: $('ptr-spin-icon'),
+			ptrDoneIcon: $('ptr-done-icon'),
+			ptrText: $('ptr-text'),
 			recordsSkeleton: $('records-skeleton'),
 			recordsEmpty: $('records-empty'),
 			recordsEmptyDesc: $('records-empty-desc'),
@@ -291,14 +299,17 @@
 			el.viewRecords.hidden = target !== 'records'
 			el.siteFooter.hidden = target !== 'index'
 			el.detailBottomAction.hidden = target !== 'detail'
+			document.body.classList.toggle('page-records', target === 'records')
 
 			if (target !== 'detail') {
 				el.videoPlayer.pause()
 			}
 			window.scrollTo({ top: 0, behavior: 'instant' })
 			if (target === 'records') {
+				resetPtrUI()
 				fetchRecords({ reset: true })
 			} else {
+				resetPtrUI()
 				disconnectRecordsObserver()
 			}
 		}
@@ -330,6 +341,12 @@
 			const allSelected =
 				state.imageList.length > 0 && state.imageList.every((item) => item.selected)
 			el.btnSelectAllText.textContent = allSelected ? '取消全选' : '全选'
+			if (el.btnSelectAllIcon) {
+				el.btnSelectAllIcon.setAttribute(
+					'href',
+					allSelected ? '#i-circle-check' : '#i-circle'
+				)
+			}
 			if (!state.downloading && state.parseResult?.project?.type !== 'video') {
 				el.btnDownloadText.textContent = `下载图片 (${getSelectedCount()})`
 			}
@@ -462,7 +479,12 @@
 				const res = await fetch('/api/parse', {
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json' },
-					body: JSON.stringify({ shareText: text, openid: getOpenId(), direct: 1 })
+					body: JSON.stringify({
+						shareText: text,
+						openid: getOpenId(),
+						direct: 1,
+						source: 'web'
+					})
 				})
 				const data = await res.json()
 				if (res.ok && data.success) {
@@ -692,7 +714,128 @@
 			else showToast(`成功 ${successCount} 张，失败 ${failCount} 张`)
 		}
 
-		// ── 历史记录（分页 + 上拉触底自动加载） ──
+		// ── 历史记录（下拉刷新 + 分页 + 上拉触底自动加载） ──
+		const PTR_THRESHOLD = 52
+		const PTR_MAX_PULL = 84
+
+		const setPtrUI = ({
+			height = 0,
+			ready = false,
+			refreshing = false,
+			done = false,
+			settling = false
+		}) => {
+			if (!el.recordsPtr) return
+			el.recordsPtr.classList.toggle('is-settling', settling)
+			el.recordsPtr.classList.toggle('is-ready', ready && !refreshing && !done)
+			el.recordsPtr.classList.toggle('is-refreshing', refreshing)
+			el.recordsPtr.classList.toggle('is-done', done)
+			el.recordsPtr.style.height = `${height}px`
+			el.recordsPtr.style.opacity = height > 0 ? String(Math.min(1, height / 36)) : '0'
+			el.ptrArrowIcon.toggleAttribute('hidden', refreshing || done)
+			el.ptrSpinIcon.toggleAttribute('hidden', !refreshing)
+			if (el.ptrDoneIcon) el.ptrDoneIcon.toggleAttribute('hidden', !done)
+			if (done) {
+				el.ptrText.textContent = '刷新成功'
+			} else if (refreshing) {
+				el.ptrText.textContent = '正在刷新...'
+			} else if (ready) {
+				el.ptrText.textContent = '释放立即刷新'
+			} else {
+				el.ptrText.textContent = '下拉刷新'
+			}
+		}
+
+		const resetPtrUI = ({ showDone = false } = {}) => {
+			if (state.ptrDoneTimer) {
+				clearTimeout(state.ptrDoneTimer)
+				state.ptrDoneTimer = null
+			}
+			state.recordsRefreshing = false
+			if (showDone) {
+				setPtrUI({ height: 38, done: true, settling: true })
+				state.ptrDoneTimer = setTimeout(() => {
+					state.ptrDoneTimer = null
+					setPtrUI({ height: 0, settling: true })
+				}, 800)
+			} else {
+				setPtrUI({ height: 0, settling: true })
+			}
+		}
+
+		const initRecordsPullToRefresh = () => {
+			let tracking = false
+			let startX = 0
+			let startY = 0
+			let currentPull = 0
+
+			el.viewRecords.addEventListener(
+				'touchstart',
+				(e) => {
+					if (
+						state.page !== 'records' ||
+						state.recordsRefreshing ||
+						window.scrollY > 0 ||
+						e.touches.length !== 1
+					) {
+						tracking = false
+						return
+					}
+					tracking = true
+					startX = e.touches[0].clientX
+					startY = e.touches[0].clientY
+					currentPull = 0
+				},
+				{ passive: true }
+			)
+
+			el.viewRecords.addEventListener(
+				'touchmove',
+				(e) => {
+					if (!tracking || state.page !== 'records' || state.recordsRefreshing) return
+					if (window.scrollY > 0) {
+						tracking = false
+						setPtrUI({ height: 0, settling: true })
+						return
+					}
+					const dx = e.touches[0].clientX - startX
+					const dy = e.touches[0].clientY - startY
+					if (dy <= 0 || Math.abs(dx) > Math.abs(dy)) {
+						if (currentPull === 0) {
+							tracking = false
+							return
+						}
+						currentPull = 0
+						setPtrUI({ height: 0, settling: false })
+						return
+					}
+					e.preventDefault()
+					currentPull = Math.min(PTR_MAX_PULL, Math.round(dy * 0.45))
+					setPtrUI({
+						height: currentPull,
+						ready: currentPull >= PTR_THRESHOLD,
+						refreshing: false,
+						settling: false
+					})
+				},
+				{ passive: false }
+			)
+
+			const onTouchFinish = () => {
+				if (!tracking) return
+				tracking = false
+				if (currentPull >= PTR_THRESHOLD && !state.recordsRefreshing) {
+					fetchRecords({ reset: true, fromPullDown: true })
+				} else {
+					setPtrUI({ height: 0, ready: false, refreshing: false, settling: true })
+				}
+				currentPull = 0
+			}
+
+			el.viewRecords.addEventListener('touchend', onTouchFinish, { passive: true })
+			el.viewRecords.addEventListener('touchcancel', onTouchFinish, { passive: true })
+		}
+
 		const disconnectRecordsObserver = () => {
 			if (state.recordsObserver) {
 				state.recordsObserver.disconnect()
@@ -750,6 +893,12 @@
 			platName.className = 'platform-name'
 			platName.textContent = item.platform_name || formatPlatformName(item.platform)
 			platformInfo.append(logo, platName)
+			if (item.mine_tag) {
+				const mineTag = document.createElement('span')
+				mineTag.className = 'record-mine-tag'
+				mineTag.textContent = item.mine_tag
+				platformInfo.appendChild(mineTag)
+			}
 
 			const mediaType = document.createElement('div')
 			mediaType.className = 'media-type'
@@ -767,13 +916,26 @@
 
 			const footer = document.createElement('div')
 			footer.className = 'record-footer'
+			const metaWrap = document.createElement('div')
+			metaWrap.className = 'record-meta'
 			const timeSpan = document.createElement('span')
 			timeSpan.className = 'record-time'
 			timeSpan.textContent = formatTime(item.created_at)
+			metaWrap.appendChild(timeSpan)
+			const clientSource =
+				item.client_source === 'mp' || item.client_source === 'web'
+					? item.client_source
+					: ''
+			if (item.client_source_name) {
+				const sourceTag = document.createElement('span')
+				sourceTag.className = `record-source-tag${clientSource ? ` record-source-${clientSource}` : ''}`
+				sourceTag.textContent = item.client_source_name
+				metaWrap.appendChild(sourceTag)
+			}
 			const reparseBadge = document.createElement('span')
 			reparseBadge.className = 'btn-reparse'
 			reparseBadge.textContent = '重新解析'
-			footer.append(timeSpan, reparseBadge)
+			footer.append(metaWrap, reparseBadge)
 
 			card.append(header, title, footer)
 			return card
@@ -817,17 +979,28 @@
 			}
 		}
 
-		const fetchRecords = async ({ reset = true } = {}) => {
+		const fetchRecords = async ({ reset = true, fromPullDown = false } = {}) => {
 			if (reset) {
 				state.recordsPage = 1
 				state.recordsHasMore = true
 				state.recordsLoadError = false
-				state.records = []
-				state.recordsLoading = true
+				if (fromPullDown) {
+					state.recordsRefreshing = true
+					state.recordsLoading = state.records.length === 0
+					setPtrUI({ height: 42, refreshing: true, settling: true })
+				} else {
+					state.records = []
+					state.recordsLoading = true
+				}
 				state.recordsLoadingMore = false
 				renderRecordsUI()
 			} else {
-				if (!state.recordsHasMore || state.recordsLoading || state.recordsLoadingMore) {
+				if (
+					!state.recordsHasMore ||
+					state.recordsLoading ||
+					state.recordsRefreshing ||
+					state.recordsLoadingMore
+				) {
 					return
 				}
 				state.recordsLoadError = false
@@ -838,6 +1011,7 @@
 			const reqSeq = ++state.recordsReqSeq
 			const targetPage = reset ? 1 : state.recordsPage + 1
 			let newlyAppended = null
+			let ok = false
 			try {
 				const res = await fetch(
 					`/api/records?page=${targetPage}&pageSize=${RECORDS_PAGE_SIZE}&openid=${encodeURIComponent(getOpenId())}`
@@ -845,6 +1019,7 @@
 				const data = await res.json()
 				if (reqSeq !== state.recordsReqSeq) return
 				if (res.ok && data.success) {
+					ok = true
 					const incoming = Array.isArray(data.data) ? data.data : []
 					if (reset) {
 						state.records = incoming
@@ -871,6 +1046,9 @@
 				if (reqSeq === state.recordsReqSeq) {
 					state.recordsLoading = false
 					state.recordsLoadingMore = false
+					if (fromPullDown) {
+						resetPtrUI({ showDone: ok })
+					}
 					renderRecordsUI({ appended: reset ? null : newlyAppended || [] })
 				}
 			}
@@ -970,6 +1148,8 @@
 		el.btnRecordsRetry.addEventListener('click', () => fetchRecords({ reset: true }))
 		el.btnRecordsMoreRetry.addEventListener('click', () => fetchRecords({ reset: false }))
 		el.btnRecordsMore.addEventListener('click', () => fetchRecords({ reset: false }))
+
+		initRecordsPullToRefresh()
 
 		window.addEventListener('hashchange', () => {
 			const hash = window.location.hash.replace('#', '').split('?')[0]
