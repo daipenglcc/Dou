@@ -391,11 +391,17 @@ export default {
 			respHeaders.set('Access-Control-Allow-Origin', '*')
 			respHeaders.set('Accept-Ranges', 'bytes')
 			if (pathname === '/api/download-stream') {
-				const title = reqUrl.searchParams.get('title') || 'video'
+				const rawTitle = reqUrl.searchParams.get('title') || 'video'
+				const safeBase =
+					String(rawTitle)
+						.replace(/[\r\n"\\]+/g, ' ')
+						.trim()
+						.slice(0, 120) || 'video'
+				const encodedName = encodeURIComponent(`${safeBase}.mp4`)
 				respHeaders.set('Content-Type', 'application/octet-stream')
 				respHeaders.set(
 					'Content-Disposition',
-					`attachment; filename="${encodeURIComponent(title)}.mp4"`
+					`attachment; filename="${encodedName}"; filename*=UTF-8''${encodedName}`
 				)
 			} else {
 				const reqMediaType = reqUrl.searchParams.get('mediaType') || ''

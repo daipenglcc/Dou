@@ -13,6 +13,10 @@ const SCHEMA_SQL = `
 		client_source TEXT DEFAULT NULL,
 		url TEXT,
 		title TEXT,
+		author_name TEXT DEFAULT NULL,
+		author_id TEXT DEFAULT NULL,
+		is_downloaded INTEGER DEFAULT 0,
+		downloaded_at TEXT DEFAULT NULL,
 		created_at TEXT DEFAULT (datetime('now', '+8 hours'))
 	);
 	CREATE INDEX IF NOT EXISTS idx_parse_records_created_id
@@ -53,9 +57,21 @@ function getDBPath() {
 
 function ensureParseRecordsSchema(activeDB) {
 	const cols = activeDB.prepare('PRAGMA table_info(parse_records)').all()
-	const hasClientSource = cols.some((col) => col.name === 'client_source')
-	if (!hasClientSource) {
+	const colNames = new Set(cols.map((col) => col.name))
+	if (!colNames.has('client_source')) {
 		activeDB.exec('ALTER TABLE parse_records ADD COLUMN client_source TEXT DEFAULT NULL;')
+	}
+	if (!colNames.has('author_name')) {
+		activeDB.exec('ALTER TABLE parse_records ADD COLUMN author_name TEXT DEFAULT NULL;')
+	}
+	if (!colNames.has('author_id')) {
+		activeDB.exec('ALTER TABLE parse_records ADD COLUMN author_id TEXT DEFAULT NULL;')
+	}
+	if (!colNames.has('is_downloaded')) {
+		activeDB.exec('ALTER TABLE parse_records ADD COLUMN is_downloaded INTEGER DEFAULT 0;')
+	}
+	if (!colNames.has('downloaded_at')) {
+		activeDB.exec('ALTER TABLE parse_records ADD COLUMN downloaded_at TEXT DEFAULT NULL;')
 	}
 	activeDB.exec(`
 		UPDATE parse_records

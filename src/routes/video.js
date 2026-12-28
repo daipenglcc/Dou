@@ -83,9 +83,18 @@ function getClientSourceLabel(source) {
 	return ''
 }
 
-function insertParseRecord({ openid, platform, mediaType, clientSource, url, title }) {
+function insertParseRecord({
+	openid,
+	platform,
+	mediaType,
+	clientSource,
+	url,
+	title,
+	authorName,
+	authorId
+}) {
 	return dbQuery(
-		'INSERT INTO parse_records (openid, platform, media_type, client_source, url, title, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+		'INSERT INTO parse_records (openid, platform, media_type, client_source, url, title, author_name, author_id, is_downloaded, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)',
 		[
 			openid,
 			platform || 'unknown',
@@ -93,9 +102,48 @@ function insertParseRecord({ openid, platform, mediaType, clientSource, url, tit
 			normalizeClientSource(clientSource, openid),
 			url,
 			title || '',
+			String(authorName || '').trim(),
+			String(authorId || '').trim(),
 			getBeijingTimestamp()
 		]
 	)
+}
+
+async function markParseRecordDownloaded({ recordId, openid, url }) {
+	const now = getBeijingTimestamp()
+	const idNum = Number(recordId)
+	const safeOpenid = String(openid || '').trim()
+	if (Number.isInteger(idNum) && idNum > 0) {
+		if (safeOpenid) {
+			const res = await dbQuery(
+				'UPDATE parse_records SET is_downloaded = 1, downloaded_at = ? WHERE id = ? AND openid = ?',
+				[now, idNum, safeOpenid]
+			)
+			if (res && res.changes > 0) return { updated: true, recordId: idNum }
+		}
+		const res = await dbQuery(
+			'UPDATE parse_records SET is_downloaded = 1, downloaded_at = ? WHERE id = ?',
+			[now, idNum]
+		)
+		return { updated: Boolean(res && res.changes > 0), recordId: idNum }
+	}
+	if (safeOpenid && url) {
+		const res = await dbQuery(
+			`
+			UPDATE parse_records
+			SET is_downloaded = 1, downloaded_at = ?
+			WHERE id = (
+				SELECT id FROM parse_records
+				WHERE openid = ? AND url = ?
+				ORDER BY created_at DESC, id DESC
+				LIMIT 1
+			)
+		`,
+			[now, safeOpenid, String(url)]
+		)
+		return { updated: Boolean(res && res.changes > 0), recordId: null }
+	}
+	return { updated: false, recordId: null }
 }
 
 async function getFileSize(url) {
@@ -197,10 +245,16 @@ async function handleMediaProxy(ctx, { asDownloadStream = false } = {}) {
 		})
 
 		if (asDownloadStream) {
+			const safeBase =
+				String(title || 'video')
+					.replace(/[\r\n"\\]+/g, ' ')
+					.trim()
+					.slice(0, 120) || 'video'
+			const encodedName = encodeURIComponent(`${safeBase}.mp4`)
 			ctx.set('Content-Type', 'application/octet-stream')
 			ctx.set(
 				'Content-Disposition',
-				`attachment; filename="${encodeURIComponent(title || 'video')}.mp4"`
+				`attachment; filename="${encodedName}"; filename*=UTF-8''${encodedName}`
 			)
 		} else {
 			let fileName = 'file'
@@ -281,13 +335,33 @@ function setParseCache(key, payload) {
 	parseCache.set(key, { payload, expiresAt: Date.now() + PARSE_CACHE_TTL_MS })
 }
 
-function recordParseAsync({ openid, platform, mediaType, clientSource, url, title }) {
-	if (!openid) return
-	insertParseRecord({ openid, platform, mediaType, clientSource, url, title }).catch(
-		(dbError) => {
-			console.error('Failed to insert parse record:', dbError.message)
-		}
-	)
+async function recordParseAndGetId({
+	openid,
+	platform,
+	mediaType,
+	clientSource,
+	url,
+	title,
+	authorName,
+	authorId
+}) {
+	if (!openid) return null
+	try {
+		const result = await insertParseRecord({
+			openid,
+			platform,
+			mediaType,
+			clientSource,
+			url,
+			title,
+			authorName,
+			authorId
+		})
+		return result && result.lastInsertRowid ? Number(result.lastInsertRowid) : null
+	} catch (dbError) {
+		console.error('Failed to insert parse record:', dbError.message)
+		return null
+	}
 }
 
 // POST /api/parse — 多平台链接解析（单一业务入口，自带 5 分钟内存缓存 + 异步写库）
@@ -319,19 +393,21 @@ router.post('/parse', async (ctx) => {
 				attachDirectFlags(cached.data, isDirectMode)
 			}
 			cached.config = getDownloadConfig()
-			recordParseAsync({
+			const recordId = await recordParseAndGetId({
 				openid,
 				platform: cached.data?.platform,
 				mediaType: cached.data?.project?.type,
 				clientSource,
 				url: inputText,
-				title: cached.data?.project?.title || cached.data?.project?.desc
+				title: cached.data?.project?.title || cached.data?.project?.desc,
+				authorName: cached.data?.author?.nickname,
+				authorId: cached.data?.author?.author_id
 			})
 			if (!skipStats) {
 				recordParsedDomainsAsync(cached.data)
 			}
 			ctx.set('X-Cache', 'HIT')
-			ctx.body = cached
+			ctx.body = recordId ? { ...cached, record_id: recordId } : cached
 			return
 		}
 	}
@@ -362,13 +438,15 @@ router.post('/parse', async (ctx) => {
 			wrapUrlsWithProxy(videoInfo, `${ctx.origin}/api/proxyFile?url=`)
 		}
 
-		recordParseAsync({
+		const recordId = await recordParseAndGetId({
 			openid,
 			platform: videoInfo.platform,
 			mediaType: videoInfo.project?.type,
 			clientSource,
 			url: inputText,
-			title: videoInfo.project?.title || videoInfo.project?.desc
+			title: videoInfo.project?.title || videoInfo.project?.desc,
+			authorName: videoInfo.author?.nickname,
+			authorId: videoInfo.author?.author_id
 		})
 		if (!skipStats) {
 			recordParsedDomainsAsync(videoInfo)
@@ -387,7 +465,7 @@ router.post('/parse', async (ctx) => {
 		}
 
 		ctx.set('X-Cache', 'MISS')
-		ctx.body = payload
+		ctx.body = recordId ? { ...payload, record_id: recordId } : payload
 	} catch (error) {
 		ctx.status = 400
 		ctx.body = {
@@ -482,6 +560,14 @@ router.get('/records', async (ctx) => {
 				client_source,
 				url,
 				title,
+				author_name,
+				author_id,
+				is_downloaded,
+				CASE
+					WHEN downloaded_at IS NOT NULL AND downloaded_at != ''
+					THEN replace(downloaded_at, ' ', 'T') || '+08:00'
+					ELSE NULL
+				END AS downloaded_at,
 				replace(created_at, ' ', 'T') || '+08:00' AS created_at
 			FROM parse_records
 			${whereClause}
@@ -528,7 +614,7 @@ router.get('/records', async (ctx) => {
 // POST /api/records — 写入解析历史记录（供 Worker 边缘缓存命中时异步上报）
 router.post('/records', async (ctx) => {
 	const body = ctx.request.body || {}
-	const { openid, platform, media_type, url, title } = body
+	const { openid, platform, media_type, url, title, author_name, author_id } = body
 	if (!openid || !url) {
 		ctx.status = 400
 		ctx.body = { success: false, error: '缺少 openid 或 url 参数' }
@@ -542,18 +628,45 @@ router.post('/records', async (ctx) => {
 			mediaType: media_type,
 			clientSource: body.source || body.client_source || body.clientSource,
 			url,
-			title
+			title,
+			authorName: author_name || body.authorName,
+			authorId: author_id || body.authorId
 		})
 		if (!result) {
 			ctx.status = 500
 			ctx.body = { success: false, error: '数据库未连接' }
 			return
 		}
-		ctx.body = { success: true }
+		ctx.body = {
+			success: true,
+			record_id: result.lastInsertRowid ? Number(result.lastInsertRowid) : null
+		}
 	} catch (error) {
 		console.error('Failed to insert parse record:', error.message)
 		ctx.status = 500
 		ctx.body = { success: false, error: '写入记录失败' }
+	}
+})
+
+// POST /api/records/downloaded — 标记对应解析记录已完成下载保存
+router.post('/records/downloaded', async (ctx) => {
+	const body = ctx.request.body || {}
+	const recordId = body.record_id || body.recordId
+	const openid = body.openid
+	const url = body.url
+	if (!recordId && (!openid || !url)) {
+		ctx.status = 400
+		ctx.body = { success: false, error: '缺少 record_id 或 openid/url 参数' }
+		return
+	}
+
+	try {
+		const result = await markParseRecordDownloaded({ recordId, openid, url })
+		ctx.body = { success: true, data: result }
+	} catch (error) {
+		console.error('Failed to mark record downloaded:', error.message)
+		ctx.status = 500
+		ctx.body = { success: false, error: '更新下载状态失败' }
 	}
 })
 

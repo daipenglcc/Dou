@@ -60,6 +60,9 @@
 			page: 'index',
 			isParsing: false,
 			parseResult: null,
+			currentRecordId: null,
+			currentShareText: '',
+			hasReportedDownload: false,
 			imageList: [],
 			coverDownloading: false,
 			downloading: false,
@@ -235,12 +238,63 @@
 			return `${Math.max(1, Math.round(bytes / 1024))}KB`
 		}
 
-		const sanitizeFileName = (name, fallback = 'video') => {
+		const sanitizeFileName = (name, fallback = 'video', maxLen = 80) => {
 			const cleaned = String(name || '')
 				.replace(/[\\/:*?"<>|\r\n]+/g, ' ')
+				.replace(/\s+/g, ' ')
 				.trim()
-				.slice(0, 80)
+				.slice(0, maxLen)
 			return cleaned || fallback
+		}
+
+		// 规范化 Web 端下载文件名：[平台] 作者(@作者号) - 标题
+		const buildDownloadFileName = (result, fallback = 'video') => {
+			const platformName = sanitizeFileName(
+				result?.platform_name || formatPlatformName(result?.platform),
+				'',
+				16
+			)
+			const authorName = sanitizeFileName(result?.author?.nickname, '', 24)
+			const authorId = sanitizeFileName(result?.author?.author_id, '', 32)
+			const title = sanitizeFileName(result?.project?.title || result?.project?.desc, '', 48)
+
+			const prefixParts = []
+			if (platformName && platformName !== '其他') {
+				prefixParts.push(`[${platformName}]`)
+			}
+			if (authorName && authorId) {
+				prefixParts.push(`${authorName}(@${authorId})`)
+			} else if (authorName) {
+				prefixParts.push(authorName)
+			} else if (authorId) {
+				prefixParts.push(`@${authorId}`)
+			}
+
+			const metaPrefix = prefixParts.join(' ')
+			if (metaPrefix && title) {
+				return sanitizeFileName(`${metaPrefix} - ${title}`, fallback, 110)
+			}
+			return sanitizeFileName(metaPrefix || title, fallback, 110)
+		}
+
+		const markRecordDownloaded = () => {
+			if (state.hasReportedDownload) return
+			const recordId = state.currentRecordId
+			const openid = getOpenId()
+			const url = state.currentShareText
+			if (!recordId && (!openid || !url)) return
+			state.hasReportedDownload = true
+			fetch('/api/records/downloaded', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({
+					record_id: recordId || undefined,
+					openid,
+					url
+				})
+			}).catch(() => {
+				state.hasReportedDownload = false
+			})
 		}
 
 		const normalizeHttpsUrl = (url) => {
@@ -360,8 +414,11 @@
 			})
 		}
 
-		const renderDetailView = (data) => {
+		const renderDetailView = (data, { recordId = null, shareText = '' } = {}) => {
 			state.parseResult = data
+			state.currentRecordId = recordId || null
+			state.currentShareText = shareText || ''
+			state.hasReportedDownload = false
 			const project = data.project || {}
 			const author = data.author || {}
 			const stats = data.statistics || {}
@@ -488,7 +545,10 @@
 				})
 				const data = await res.json()
 				if (res.ok && data.success) {
-					renderDetailView(data.data)
+					renderDetailView(data.data, {
+						recordId: data.record_id || null,
+						shareText: text
+					})
 					goToPage('detail')
 				} else {
 					openModal({
@@ -552,13 +612,13 @@
 				return
 			}
 			const platform = state.parseResult?.platform || ''
-			const title = sanitizeFileName(state.parseResult?.project?.title, 'cover')
+			const fileBase = buildDownloadFileName(state.parseResult, 'cover')
 			state.coverDownloading = true
 			el.btnSaveCover.disabled = true
 			el.btnSaveCoverText.textContent = '保存中...'
 			try {
 				const blob = await fetchImageBlobWithFallback(coverUrl, platform)
-				triggerBlobDownload(blob, `${title}_cover.jpg`)
+				triggerBlobDownload(blob, `${fileBase}_cover.jpg`)
 				showToast('封面已开始保存')
 			} catch {
 				showToast('封面下载失败，请重试')
@@ -602,7 +662,7 @@
 			const sizeList = state.parseResult?.project?.size_list || []
 			const knownSize = sizeList.length > 0 && sizeList[0] > 0 ? sizeList[0] : 0
 			const platform = state.parseResult?.platform || ''
-			const title = sanitizeFileName(state.parseResult?.project?.title, 'video')
+			const fileBase = buildDownloadFileName(state.parseResult, 'video')
 
 			setDownloadButtonUI({ downloading: true, progress: 0, text: '直连下载中...' })
 			try {
@@ -654,16 +714,18 @@
 					blob = await res.blob()
 				}
 
-				triggerBlobDownload(blob, `${title}.mp4`)
+				triggerBlobDownload(blob, `${fileBase}.mp4`)
+				markRecordDownloaded()
 				showToast('视频已开始保存（高速直连）')
 			} catch (err) {
 				console.warn('[Web 视频直连下载失败，自动降级代理]', err?.message || err)
 				showToast('直连受限，已自动切换代理下载')
-				triggerProxyVideoDownload(rawUrl, title, {
+				triggerProxyVideoDownload(rawUrl, fileBase, {
 					fallback: true,
 					platform,
 					reason: `Web端视频直连失败(${err?.message || 'CORS或网络受限'})`
 				})
+				markRecordDownloaded()
 			} finally {
 				setDownloadButtonUI({ downloading: false })
 			}
@@ -681,6 +743,7 @@
 			}
 
 			const platform = state.parseResult?.platform || ''
+			const fileBase = buildDownloadFileName(state.parseResult, 'image')
 			const total = selected.length
 			let successCount = 0
 			let failCount = 0
@@ -691,7 +754,7 @@
 					const img = selected[i]
 					try {
 						const blob = await fetchImageBlobWithFallback(img.url, platform)
-						triggerBlobDownload(blob, `image_${img.id}.jpg`)
+						triggerBlobDownload(blob, `${fileBase}_${img.id}.jpg`)
 						successCount++
 					} catch (e) {
 						failCount++
@@ -708,6 +771,8 @@
 			} finally {
 				setDownloadButtonUI({ downloading: false })
 			}
+
+			if (successCount > 0) markRecordDownloaded()
 
 			if (failCount === 0) showToast(`已保存 ${successCount} 张图片`)
 			else if (successCount === 0) showToast('图片下载失败，请稍后重试')
@@ -900,6 +965,15 @@
 				platformInfo.appendChild(mineTag)
 			}
 
+			const headerRight = document.createElement('div')
+			headerRight.className = 'record-header-right'
+			if (item.is_downloaded) {
+				const dlTag = document.createElement('span')
+				dlTag.className = 'record-downloaded-tag'
+				dlTag.textContent = '已下载'
+				headerRight.appendChild(dlTag)
+			}
+
 			const mediaType = document.createElement('div')
 			mediaType.className = 'media-type'
 			const isVideo = item.media_type === 'video'
@@ -907,8 +981,47 @@
 			const mediaText = document.createElement('span')
 			mediaText.textContent = isVideo ? '视频' : '图文'
 			mediaType.appendChild(mediaText)
+			headerRight.appendChild(mediaType)
 
-			header.append(platformInfo, mediaType)
+			header.append(platformInfo, headerRight)
+
+			const authorName = String(item.author_name || '').trim()
+			const authorId = String(item.author_id || '').trim()
+			let authorRow = null
+			if (authorName || authorId) {
+				authorRow = document.createElement('span')
+				authorRow.className = 'record-author'
+				authorRow.title = '点击复制作者信息'
+				authorRow.setAttribute('role', 'button')
+				authorRow.tabIndex = 0
+				if (authorName) {
+					const nameEl = document.createElement('span')
+					nameEl.className = 'record-author-name'
+					nameEl.textContent = authorName
+					authorRow.appendChild(nameEl)
+				}
+				if (authorId) {
+					const idEl = document.createElement('span')
+					idEl.className = 'record-author-id'
+					idEl.textContent = `@${authorId}`
+					authorRow.appendChild(idEl)
+				}
+				const copyAuthorInfo = (e) => {
+					e.stopPropagation()
+					const textToCopy =
+						authorName && authorId
+							? `${authorName} (@${authorId})`
+							: authorName || `@${authorId}`
+					copyText(textToCopy, '作者信息')
+				}
+				authorRow.addEventListener('click', copyAuthorInfo)
+				authorRow.addEventListener('keydown', (e) => {
+					if (e.key === 'Enter' || e.key === ' ') {
+						e.preventDefault()
+						copyAuthorInfo(e)
+					}
+				})
+			}
 
 			const title = document.createElement('div')
 			title.className = 'record-title'
@@ -937,7 +1050,11 @@
 			reparseBadge.textContent = '重新解析'
 			footer.append(metaWrap, reparseBadge)
 
-			card.append(header, title, footer)
+			if (authorRow) {
+				card.append(header, authorRow, title, footer)
+			} else {
+				card.append(header, title, footer)
+			}
 			return card
 		}
 

@@ -1273,6 +1273,66 @@ textarea:focus-visible {
 	color: #b45309;
 }
 
+.record-header-right {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	flex-shrink: 0;
+}
+
+.record-downloaded-tag {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	height: 22px;
+	padding: 0 8px;
+	border-radius: 9999px;
+	font-size: 10px;
+	font-weight: 600;
+	line-height: 1;
+	white-space: nowrap;
+	background: rgba(7, 193, 96, 0.1);
+	color: #079c4d;
+}
+
+.record-author {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	max-width: 100%;
+	padding: 3px 8px;
+	margin: -2px 0 -2px -8px;
+	border-radius: 8px;
+	cursor: pointer;
+	transition: background 0.15s;
+}
+
+.record-author:hover {
+	background: rgba(112, 42, 225, 0.06);
+}
+
+.record-author-name {
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.2;
+	color: var(--on-surface);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	max-width: 180px;
+}
+
+.record-author-id {
+	font-size: 11px;
+	font-weight: 500;
+	line-height: 1.2;
+	color: var(--on-surface-variant);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	min-width: 0;
+}
+
 .media-type {
 	display: inline-flex;
 	align-items: center;
@@ -1318,9 +1378,13 @@ textarea:focus-visible {
 	align-items: center;
 	gap: 8px;
 	min-width: 0;
+	height: 24px;
 }
 
 .record-time {
+	display: inline-flex;
+	align-items: center;
+	height: 18px;
 	font-size: 11px;
 	line-height: 1;
 	color: var(--on-surface-variant);
