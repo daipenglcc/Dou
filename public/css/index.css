@@ -213,6 +213,7 @@ textarea:focus-visible {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
+	gap: 10px;
 	margin-bottom: 14px;
 }
 
@@ -220,14 +221,23 @@ textarea:focus-visible {
 	display: flex;
 	align-items: center;
 	gap: 6px;
+	min-width: 0;
+	flex: 1;
 	color: var(--primary);
 }
 
+.title-left .lucide {
+	flex-shrink: 0;
+}
+
 .section-title-text {
-	font-size: 20px;
+	font-size: clamp(17px, 4.8vw, 20px);
 	font-weight: 700;
-	line-height: 1;
+	line-height: 1.25;
 	color: var(--on-surface);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 .btn-history {
@@ -235,6 +245,8 @@ textarea:focus-visible {
 	align-items: center;
 	justify-content: center;
 	gap: 5px;
+	flex-shrink: 0;
+	white-space: nowrap;
 	height: 28px;
 	background: rgba(112, 42, 225, 0.08);
 	color: var(--primary);
@@ -2082,9 +2094,6 @@ dialog.native-lightbox::backdrop {
 @media (max-width: 400px) {
 	.main {
 		padding: 14px 16px 16px;
-	}
-	.section-title-text {
-		font-size: 18px;
 	}
 	.mp-promo-card {
 		padding: 20px 16px 18px;

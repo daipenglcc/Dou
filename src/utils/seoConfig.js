@@ -48,7 +48,7 @@ const HOME_SEO = {
 	alternateName: '多平台无水印视频图集解析下载工具',
 	appDescription:
 		'提供抖音、小红书、快手、B站（哔哩哔哩）、今日头条等多平台视频与图文无水印提取、高清封面保存和文案复制服务。',
-	h1Text: '多平台无水印解析下载',
+	h1Text: '多平台无水印下载',
 	headerSubtitle: '无水印下载 · 永久免费使用',
 	inputPlaceholder: '请粘贴抖音、快手、小红书、B站（哔哩哔哩）、今日头条的分享内容或链接',
 	howToName: '如何免费无水印下载抖音、小红书、快手、B站与今日头条视频或图集',
@@ -115,7 +115,7 @@ const PLATFORM_SEO_LIST = [
 		alternateName: '抖音在线去水印解析工具',
 		appDescription:
 			'免费在线提取抖音无水印原画视频、高清封面、多图图文作品及标题文案，支持直接粘贴抖音 App 分享口令。',
-		h1Text: '抖音无水印视频与图文下载',
+		h1Text: '抖音无水印解析下载',
 		headerSubtitle: '抖音原画去水印 · 免费无广告',
 		inputPlaceholder: '请粘贴抖音分享口令或 v.douyin.com 短链接（整段粘贴即可）',
 		howToName: '如何免费下载抖音无水印视频、图文原图与提取文案',
@@ -174,7 +174,7 @@ const PLATFORM_SEO_LIST = [
 		alternateName: '小红书在线去水印原图提取工具',
 		appDescription:
 			'免费解析小红书图文笔记与视频笔记，自动去除平台水印标识，支持高清原图批量勾选保存与正文文案复制。',
-		h1Text: '小红书无水印图集与视频下载',
+		h1Text: '小红书无水印下载',
 		headerSubtitle: '小红书高清原图提取 · 免费无广告',
 		inputPlaceholder: '请粘贴小红书笔记分享内容或 xhslink.com / xiaohongshu.com 链接',
 		howToName: '如何免费批量下载小红书无水印原图、视频与笔记文案',
@@ -233,7 +233,7 @@ const PLATFORM_SEO_LIST = [
 		alternateName: '快手在线去水印解析工具',
 		appDescription:
 			'免费解析快手短视频与图集作品，自动去除快手水印标识，提供原画视频下载、封面保存与文案复制。',
-		h1Text: '快手无水印视频与图集下载',
+		h1Text: '快手无水印解析下载',
 		headerSubtitle: '快手原画去水印 · 免费无广告',
 		inputPlaceholder: '请粘贴快手分享口令或 v.kuaishou.com 短链接',
 		howToName: '如何免费下载快手无水印原画视频与图集作品',
@@ -292,8 +292,8 @@ const PLATFORM_SEO_LIST = [
 		alternateName: 'B站在线视频与封面提取工具',
 		appDescription:
 			'免费解析 B站（哔哩哔哩）视频链接，支持在线播放预览、高清 MP4 视频下载、原图封面保存及视频简介文案复制。',
-		h1Text: 'B站（哔哩哔哩）高清视频与封面下载',
-		headerSubtitle: 'B站视频与封面解析 · 免费无广告',
+		h1Text: 'B站视频与封面下载',
+		headerSubtitle: '哔哩哔哩高清视频与封面解析 · 免费无广告',
 		inputPlaceholder: '请粘贴 B站 / 哔哩哔哩视频链接、b23.tv 短链或含 BV 号的分享文本',
 		howToName: '如何免费在线下载 B站（哔哩哔哩）高清视频与原图封面',
 		tutorialSteps: [
@@ -351,7 +351,7 @@ const PLATFORM_SEO_LIST = [
 		alternateName: '今日头条无水印视频提取工具',
 		appDescription:
 			'免费在线提取今日头条与西瓜视频的高清无水印 MP4 视频、原图封面与作品文案，免登录免客户端。',
-		h1Text: '今日头条高清无水印视频下载',
+		h1Text: '今日头条无水印下载',
 		headerSubtitle: '头条视频无水印提取 · 免费无广告',
 		inputPlaceholder: '请粘贴今日头条或西瓜视频分享链接',
 		howToName: '如何免费下载今日头条高清无水印视频与封面图',
