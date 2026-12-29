@@ -933,14 +933,8 @@
 		}
 
 		const createRecordCardNode = (item) => {
-			const card = document.createElement('button')
-			card.type = 'button'
+			const card = document.createElement('article')
 			card.className = 'record-card'
-			card.addEventListener('click', () => {
-				if (!item.url) return
-				el.shareInput.value = item.url
-				parseVideo()
-			})
 
 			const header = document.createElement('div')
 			header.className = 'record-header'
@@ -958,106 +952,138 @@
 			platName.className = 'platform-name'
 			platName.textContent = item.platform_name || formatPlatformName(item.platform)
 			platformInfo.append(logo, platName)
-			if (item.mine_tag) {
-				const mineTag = document.createElement('span')
-				mineTag.className = 'record-mine-tag'
-				mineTag.textContent = item.mine_tag
-				platformInfo.appendChild(mineTag)
-			}
-
-			const headerRight = document.createElement('div')
-			headerRight.className = 'record-header-right'
-			if (item.is_downloaded) {
-				const dlTag = document.createElement('span')
-				dlTag.className = 'record-downloaded-tag'
-				dlTag.textContent = '已下载'
-				headerRight.appendChild(dlTag)
-			}
 
 			const mediaType = document.createElement('div')
-			mediaType.className = 'media-type'
 			const isVideo = item.media_type === 'video'
+			mediaType.className = 'media-type'
 			mediaType.appendChild(createSvgUse(isVideo ? 'i-circle-play' : 'i-image', 'lucide-sm'))
 			const mediaText = document.createElement('span')
 			mediaText.textContent = isVideo ? '视频' : '图文'
 			mediaType.appendChild(mediaText)
-			headerRight.appendChild(mediaType)
 
-			header.append(platformInfo, headerRight)
+			header.append(platformInfo, mediaType)
+
+			const body = document.createElement('div')
+			body.className = 'record-body'
+
+			const titleRow = document.createElement('div')
+			titleRow.className = 'record-row'
+			const titleLabel = document.createElement('span')
+			titleLabel.className = 'record-row-label record-row-label-title'
+			titleLabel.textContent = '标题'
+			const titleCol = document.createElement('div')
+			titleCol.className = 'record-title-col'
+			const rawTitle = String(item.title || '').trim()
+			if (rawTitle) {
+				const titleBtn = document.createElement('button')
+				titleBtn.type = 'button'
+				titleBtn.className = 'record-title-chip'
+				titleBtn.title = '点击复制标题'
+				const titleText = document.createElement('span')
+				titleText.className = 'record-title'
+				titleText.textContent = rawTitle
+				titleBtn.append(titleText, createSvgUse('i-copy', 'record-title-copy'))
+				titleBtn.addEventListener('click', async () => {
+					showToast((await copyToClipboard(rawTitle)) ? '已复制标题' : '复制失败')
+				})
+				titleCol.appendChild(titleBtn)
+			} else {
+				const emptyTitle = document.createElement('span')
+				emptyTitle.className = 'record-title-empty'
+				emptyTitle.textContent = '无标题'
+				titleCol.appendChild(emptyTitle)
+			}
+			titleRow.append(titleLabel, titleCol)
+			body.appendChild(titleRow)
+
+			const platformIdLabels = {
+				douyin: '抖音号',
+				xiaohongshu: '小红书号',
+				kuaishou: '快手号',
+				bilibili: 'B站UID',
+				toutiao: '头条号'
+			}
+			const resolvedPlatformName = item.platform_name || formatPlatformName(item.platform)
+			const platformKey = String(item.platform || '')
+				.trim()
+				.toLowerCase()
+			const idLabel =
+				platformIdLabels[platformKey] ||
+				(resolvedPlatformName && resolvedPlatformName !== '其他'
+					? `${resolvedPlatformName}号`
+					: '作者ID')
 
 			const authorName = String(item.author_name || '').trim()
 			const authorId = String(item.author_id || '').trim()
-			let authorRow = null
 			if (authorName || authorId) {
-				authorRow = document.createElement('div')
+				const authorRowWrap = document.createElement('div')
+				authorRowWrap.className = 'record-row'
+				const authorLabel = document.createElement('span')
+				authorLabel.className = 'record-row-label record-row-label-author'
+				authorLabel.textContent = '作者'
+				const authorRow = document.createElement('div')
 				authorRow.className = 'record-author'
 
-				const bindCopySpan = (node, value, toastMsg) => {
-					node.setAttribute('role', 'button')
-					node.tabIndex = 0
-					const onCopy = async (e) => {
-						e.stopPropagation()
-						showToast((await copyToClipboard(value)) ? toastMsg : '复制失败')
-					}
-					node.addEventListener('click', onCopy)
-					node.addEventListener('keydown', (e) => {
-						if (e.key === 'Enter' || e.key === ' ') {
-							e.preventDefault()
-							onCopy(e)
-						}
+				const createAuthorChip = (text, copyValue, textClass, tipTitle, toastMsg) => {
+					const chip = document.createElement('button')
+					chip.type = 'button'
+					chip.className = 'author-chip'
+					chip.title = tipTitle
+					const label = document.createElement('span')
+					label.className = textClass
+					label.textContent = text
+					chip.append(label, createSvgUse('i-copy', 'author-chip-copy'))
+					chip.addEventListener('click', async () => {
+						showToast((await copyToClipboard(copyValue)) ? toastMsg : '复制失败')
 					})
+					return chip
 				}
 
 				if (authorName) {
-					const nameEl = document.createElement('span')
-					nameEl.className = 'record-author-name'
-					nameEl.title = '点击复制作者信息'
-					nameEl.textContent = authorName
-					bindCopySpan(nameEl, authorName, '已复制作者信息')
-					authorRow.appendChild(nameEl)
+					authorRow.appendChild(
+						createAuthorChip(
+							authorName,
+							authorName,
+							'author-chip-name',
+							'点击复制作者昵称',
+							'已复制作者昵称'
+						)
+					)
 				}
 				if (authorId) {
-					const idEl = document.createElement('span')
-					idEl.className = 'record-author-id'
-					idEl.title = '点击复制作者平台号'
-					idEl.textContent = `@${authorId}`
-					bindCopySpan(idEl, authorId, '已复制作者平台号')
-					authorRow.appendChild(idEl)
+					authorRow.appendChild(
+						createAuthorChip(
+							`@${authorId}`,
+							authorId,
+							'author-chip-id',
+							`点击复制${idLabel}`,
+							`已复制${idLabel}`
+						)
+					)
 				}
+				authorRowWrap.append(authorLabel, authorRow)
+				body.appendChild(authorRowWrap)
 			}
-
-			const title = document.createElement('div')
-			title.className = 'record-title'
-			title.textContent = item.title || '无标题'
 
 			const footer = document.createElement('div')
 			footer.className = 'record-footer'
-			const metaWrap = document.createElement('div')
-			metaWrap.className = 'record-meta'
 			const timeSpan = document.createElement('span')
 			timeSpan.className = 'record-time'
 			timeSpan.textContent = formatTime(item.created_at)
-			metaWrap.appendChild(timeSpan)
-			const clientSource =
-				item.client_source === 'mp' || item.client_source === 'web'
-					? item.client_source
-					: ''
-			if (item.client_source_name) {
-				const sourceTag = document.createElement('span')
-				sourceTag.className = `record-source-tag${clientSource ? ` record-source-${clientSource}` : ''}`
-				sourceTag.textContent = item.client_source_name
-				metaWrap.appendChild(sourceTag)
-			}
-			const reparseBadge = document.createElement('span')
-			reparseBadge.className = 'btn-reparse'
-			reparseBadge.textContent = '重新解析'
-			footer.append(metaWrap, reparseBadge)
+			const reparseBtn = document.createElement('button')
+			reparseBtn.type = 'button'
+			reparseBtn.className = 'btn-reparse'
+			const reparseText = document.createElement('span')
+			reparseText.textContent = '重新解析'
+			reparseBtn.append(createSvgUse('i-zap', 'btn-reparse-icon'), reparseText)
+			reparseBtn.addEventListener('click', () => {
+				if (!item.url) return
+				el.shareInput.value = item.url
+				parseVideo()
+			})
+			footer.append(timeSpan, reparseBtn)
 
-			if (authorRow) {
-				card.append(header, authorRow, title, footer)
-			} else {
-				card.append(header, title, footer)
-			}
+			card.append(header, body, footer)
 			return card
 		}
 
