@@ -438,20 +438,27 @@
 							<img id="detail-avatar" class="avatar" src="" alt="作者头像" width="56" height="56" />
 						</button>
 						<div class="author-info">
-							<button id="detail-author-name" type="button" class="author-name"></button>
-							<button id="detail-author-id" type="button" class="author-meta"></button>
+							<div class="author-top-row">
+								<button id="detail-author-name" type="button" class="author-chip detail-author-chip" title="点击复制作者昵称">
+									<span id="detail-author-name-text" class="detail-author-chip-name"></span>
+									<svg class="lucide author-chip-copy" aria-hidden="true">
+										<use href="#i-copy" />
+									</svg>
+								</button>
+								<div id="detail-platform-source" class="platform-source" hidden>
+									<span class="platform-source-text">来自</span>
+									<img id="detail-platform-icon" class="platform-logo platform-logo-sm" src="" alt=""
+										width="16" height="16" />
+								</div>
+							</div>
+							<button id="detail-author-id" type="button" class="author-chip detail-author-chip" title="点击复制作者ID">
+								<span id="detail-author-id-text" class="author-chip-id"></span>
+								<svg class="lucide author-chip-copy" aria-hidden="true">
+									<use href="#i-copy" />
+								</svg>
+							</button>
 						</div>
-						<button id="btn-copy-author" type="button" class="btn-copy">
-							<svg class="lucide lucide-sm" aria-hidden="true">
-								<use href="#i-copy" />
-							</svg>
-							<span>复制文案</span>
-						</button>
 					</div>
-
-					<button id="detail-title-btn" type="button" class="content-wrap">
-						<div id="detail-title" class="content-title"></div>
-					</button>
 
 					<div class="stats-row">
 						<button type="button" class="stat-item" data-stat-key="digg_count" data-stat-label="点赞">
@@ -484,50 +491,90 @@
 					</div>
 				</section>
 
-				<!-- 视频预览区 -->
-				<section id="detail-video-section" aria-label="视频预览" hidden>
-					<div class="section-header">
-						<div class="section-header-left">
-							<h2 class="section-title">视频预览</h2>
-							<div id="video-platform-source" class="platform-source" hidden>
-								<span class="platform-source-text">来自</span>
-								<img id="video-platform-icon" class="platform-logo platform-logo-sm" src="" alt=""
-									width="16" height="16" />
-							</div>
-						</div>
-						<button id="btn-save-cover" type="button" class="btn-save-cover" hidden>
+				<!-- 统一白底主内容卡片（分段 Tab + 视频/封面/图集/文案） -->
+				<section class="media-card" aria-label="作品预览与文案">
+					<div class="media-tabs" role="tablist" aria-label="作品内容切换">
+						<button id="tab-video" type="button" class="media-tab is-active" role="tab" aria-selected="true" data-detail-tab="video">
+							<svg class="lucide lucide-sm" aria-hidden="true">
+								<use href="#i-circle-play" />
+							</svg>
+							<span>视频</span>
+						</button>
+						<button id="tab-cover" type="button" class="media-tab" role="tab" aria-selected="false" data-detail-tab="cover" hidden>
 							<svg class="lucide lucide-sm" aria-hidden="true">
 								<use href="#i-image" />
 							</svg>
-							<span id="btn-save-cover-text">保存封面</span>
+							<span>封面</span>
+						</button>
+						<button id="tab-images" type="button" class="media-tab" role="tab" aria-selected="false" data-detail-tab="images" hidden>
+							<svg class="lucide lucide-sm" aria-hidden="true">
+								<use href="#i-image" />
+							</svg>
+							<span id="tab-images-label">图片 (0)</span>
+						</button>
+						<button id="tab-copy" type="button" class="media-tab" role="tab" aria-selected="false" data-detail-tab="copy">
+							<svg class="lucide lucide-sm" aria-hidden="true">
+								<use href="#i-copy" />
+							</svg>
+							<span>文案</span>
 						</button>
 					</div>
-					<div class="video-card">
+
+					<!-- 1. 视频播放器 -->
+					<div id="video-player-card" class="video-card" hidden>
 						<video id="detail-video-player" class="video-player" preload="metadata"
 							referrerpolicy="no-referrer" controls playsinline></video>
 					</div>
-				</section>
 
-				<!-- 图集预览区 -->
-				<section id="detail-image-section" aria-label="图集预览" hidden>
-					<div class="stats-bar">
-						<div class="stats-left">
-							<span id="detail-image-count" class="stats-number">0</span>
-							<span class="stats-label">张图片已解析</span>
-							<div id="image-platform-source" class="platform-source" hidden>
-								<span class="platform-source-text">来自</span>
-								<img id="image-platform-icon" class="platform-logo platform-logo-sm" src="" alt=""
-									width="16" height="16" />
-							</div>
-						</div>
-						<button id="btn-select-all" type="button" class="btn-select-all">
-							<svg class="lucide lucide-md" aria-hidden="true">
-								<use id="btn-select-all-icon" href="#i-circle-check" />
-							</svg>
-							<span id="btn-select-all-text">取消全选</span>
+					<!-- 2. 高清封面（点击全屏放大，下方极简弱提示支持直接保存封面） -->
+					<div id="video-cover-panel" class="cover-panel" hidden>
+						<button id="detail-cover-btn" type="button" class="cover-card" aria-label="放大预览视频封面">
+							<img id="detail-cover-img" class="cover-image" src="" alt="视频封面" referrerpolicy="no-referrer" />
+						</button>
+						<button id="btn-save-cover" type="button" class="cover-notice-tip">
+							<span class="cover-notice-text">点击封面放大查看，</span>
+							<span id="btn-save-cover-text" class="cover-notice-action">点此保存封面</span>
 						</button>
 					</div>
-					<div id="detail-image-grid" class="image-grid"></div>
+
+					<!-- 3. 图集网格 -->
+					<div id="detail-image-section" hidden>
+						<div class="stats-bar">
+							<div class="stats-left">
+								<span id="detail-image-selected-summary" class="stats-label">已选 0 / 0 张</span>
+							</div>
+							<button id="btn-select-all" type="button" class="btn-select-all">
+								<svg class="lucide lucide-sm" aria-hidden="true">
+									<use id="btn-select-all-icon" href="#i-circle-check" />
+								</svg>
+								<span id="btn-select-all-text">取消全选</span>
+							</button>
+						</div>
+						<div id="detail-image-grid" class="image-grid"></div>
+					</div>
+
+					<!-- 4. 文案区（标题 + 独立正文内容，各自可点击复制） -->
+					<div id="detail-copy-panel" class="copy-panel" hidden>
+						<div id="detail-copy-title-section" class="copy-section" hidden>
+							<span class="copy-section-label">标题</span>
+							<button id="detail-title-btn" type="button" class="copy-block" title="点击复制标题">
+								<span id="detail-title" class="copy-block-text"></span>
+								<svg class="lucide copy-block-icon" aria-hidden="true">
+									<use href="#i-copy" />
+								</svg>
+							</button>
+						</div>
+						<div id="detail-copy-desc-section" class="copy-section" hidden>
+							<span class="copy-section-label">内容</span>
+							<button id="detail-desc-btn" type="button" class="copy-block" title="点击复制内容">
+								<span id="detail-desc" class="copy-block-text"></span>
+								<svg class="lucide copy-block-icon" aria-hidden="true">
+									<use href="#i-copy" />
+								</svg>
+							</button>
+						</div>
+						<div id="detail-copy-empty" class="copy-empty" hidden>暂无文案内容</div>
+					</div>
 				</section>
 			</div>
 
@@ -614,7 +661,7 @@
 					<span id="download-progress-bar" class="btn-download-progress-bar" hidden></span>
 					<span class="btn-download-content">
 						<svg class="lucide lucide-md" aria-hidden="true">
-							<use href="#i-download" />
+							<use id="btn-download-icon" href="#i-download" />
 						</svg>
 						<span id="btn-download-text">下载视频</span>
 					</span>

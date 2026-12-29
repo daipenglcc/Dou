@@ -64,6 +64,9 @@
 			currentShareText: '',
 			hasReportedDownload: false,
 			imageList: [],
+			activeTab: 'video',
+			projectTitle: '',
+			projectDesc: '',
 			coverDownloading: false,
 			downloading: false,
 			records: [],
@@ -99,29 +102,43 @@
 			detailAvatarBtn: $('detail-avatar-btn'),
 			detailAvatar: $('detail-avatar'),
 			detailAuthorName: $('detail-author-name'),
+			detailAuthorNameText: $('detail-author-name-text'),
 			detailAuthorId: $('detail-author-id'),
-			btnCopyAuthor: $('btn-copy-author'),
+			detailAuthorIdText: $('detail-author-id-text'),
 			detailTitleBtn: $('detail-title-btn'),
 			detailTitle: $('detail-title'),
+			detailDescBtn: $('detail-desc-btn'),
+			detailDesc: $('detail-desc'),
+			detailCopyPanel: $('detail-copy-panel'),
+			detailCopyTitleSection: $('detail-copy-title-section'),
+			detailCopyDescSection: $('detail-copy-desc-section'),
+			detailCopyEmpty: $('detail-copy-empty'),
+			detailPlatformSource: $('detail-platform-source'),
+			detailPlatformIcon: $('detail-platform-icon'),
 			statDigg: $('stat-digg'),
 			statComment: $('stat-comment'),
 			statShare: $('stat-share'),
 			statCollect: $('stat-collect'),
-			videoSection: $('detail-video-section'),
-			videoPlatformSource: $('video-platform-source'),
-			videoPlatformIcon: $('video-platform-icon'),
+			tabVideo: $('tab-video'),
+			tabCover: $('tab-cover'),
+			tabImages: $('tab-images'),
+			tabImagesLabel: $('tab-images-label'),
+			tabCopy: $('tab-copy'),
+			videoPlayerCard: $('video-player-card'),
+			videoCoverPanel: $('video-cover-panel'),
+			detailCoverBtn: $('detail-cover-btn'),
+			detailCoverImg: $('detail-cover-img'),
 			btnSaveCover: $('btn-save-cover'),
 			btnSaveCoverText: $('btn-save-cover-text'),
 			videoPlayer: $('detail-video-player'),
 			imageSection: $('detail-image-section'),
-			imageCount: $('detail-image-count'),
-			imagePlatformSource: $('image-platform-source'),
-			imagePlatformIcon: $('image-platform-icon'),
+			imageSelectedSummary: $('detail-image-selected-summary'),
 			btnSelectAll: $('btn-select-all'),
 			btnSelectAllIcon: $('btn-select-all-icon'),
 			btnSelectAllText: $('btn-select-all-text'),
 			imageGrid: $('detail-image-grid'),
 			btnDownload: $('btn-download-primary'),
+			btnDownloadIcon: $('btn-download-icon'),
 			downloadProgressBar: $('download-progress-bar'),
 			btnDownloadText: $('btn-download-text'),
 			// 历史记录页
@@ -211,6 +228,24 @@
 
 		const getPlatformIcon = (platform, explicitIcon) =>
 			explicitIcon || (platform ? `/images/app/${platform}.svg` : '')
+
+		const PLATFORM_ID_LABELS = {
+			douyin: '抖音号',
+			xiaohongshu: '小红书号',
+			kuaishou: '快手号',
+			bilibili: 'B站UID',
+			toutiao: '头条号'
+		}
+
+		const getPlatformIdLabel = (platform, platformName) => {
+			const key = String(platform || '')
+				.trim()
+				.toLowerCase()
+			if (PLATFORM_ID_LABELS[key]) return PLATFORM_ID_LABELS[key]
+			const name = String(platformName || '').trim()
+			if (name && name !== '其他') return `${name}号`
+			return '作者ID'
+		}
 
 		const formatPlatformName = (p) => {
 			const found = (mpConfig.platforms || []).find((item) => item.key === p)
@@ -335,9 +370,10 @@
 			}
 		}
 
-		const copyText = async (text, label) => {
-			if (!text) return
-			showToast((await copyToClipboard(text)) ? `${label}已复制` : '复制失败')
+		const copyWithToast = async (text, successMsg) => {
+			const val = String(text || '').trim()
+			if (!val) return
+			showToast((await copyToClipboard(val)) ? successMsg : '复制失败')
 		}
 
 		// ── 页面视图切换 ──
@@ -371,6 +407,13 @@
 		// ── 详情页渲染 ──
 		const getSelectedCount = () => state.imageList.filter((item) => item.selected).length
 
+		const getPrimaryButtonLabel = () => {
+			if (state.parseResult?.project?.type === 'video') {
+				return '下载视频'
+			}
+			return `下载图片 (${getSelectedCount()})`
+		}
+
 		const setDownloadButtonUI = ({ downloading = false, progress = 0, text = '' }) => {
 			state.downloading = downloading
 			el.btnDownload.disabled = downloading
@@ -382,18 +425,19 @@
 				el.downloadProgressBar.hidden = true
 				el.downloadProgressBar.style.width = '0%'
 			}
-			if (text) {
-				el.btnDownloadText.textContent = text
-			} else if (state.parseResult?.project?.type === 'video') {
-				el.btnDownloadText.textContent = '下载视频'
-			} else {
-				el.btnDownloadText.textContent = `下载图片 (${getSelectedCount()})`
+			if (el.btnDownloadIcon) {
+				el.btnDownloadIcon.setAttribute('href', '#i-download')
 			}
+			el.btnDownloadText.textContent = text || getPrimaryButtonLabel()
 		}
 
 		const syncImageSelectionUI = () => {
-			const allSelected =
-				state.imageList.length > 0 && state.imageList.every((item) => item.selected)
+			const selectedCount = getSelectedCount()
+			const totalCount = state.imageList.length
+			const allSelected = totalCount > 0 && selectedCount === totalCount
+			if (el.imageSelectedSummary) {
+				el.imageSelectedSummary.textContent = `已选 ${selectedCount} / ${totalCount} 张`
+			}
 			el.btnSelectAllText.textContent = allSelected ? '取消全选' : '全选'
 			if (el.btnSelectAllIcon) {
 				el.btnSelectAllIcon.setAttribute(
@@ -402,7 +446,7 @@
 				)
 			}
 			if (!state.downloading && state.parseResult?.project?.type !== 'video') {
-				el.btnDownloadText.textContent = `下载图片 (${getSelectedCount()})`
+				el.btnDownloadText.textContent = `下载图片 (${selectedCount})`
 			}
 			el.imageGrid.querySelectorAll('.select-badge').forEach((badge) => {
 				const id = Number(badge.dataset.imageId)
@@ -414,6 +458,41 @@
 			})
 		}
 
+		const switchDetailTab = (tab) => {
+			const isVideo = state.parseResult?.project?.type === 'video'
+			const hasCover = Boolean(state.parseResult?.project?.cover)
+			let target = tab
+			if (isVideo) {
+				if (target !== 'video' && target !== 'cover' && target !== 'copy') target = 'video'
+				if (target === 'cover' && !hasCover) target = 'video'
+			} else if (target !== 'images' && target !== 'copy') {
+				target = 'images'
+			}
+
+			if (state.activeTab === 'video' && target !== 'video') {
+				el.videoPlayer.pause()
+			}
+			state.activeTab = target
+
+			const tabs = [
+				[el.tabVideo, 'video'],
+				[el.tabCover, 'cover'],
+				[el.tabImages, 'images'],
+				[el.tabCopy, 'copy']
+			]
+			tabs.forEach(([btn, key]) => {
+				if (!btn) return
+				const active = target === key
+				btn.classList.toggle('is-active', active)
+				btn.setAttribute('aria-selected', String(active))
+			})
+
+			el.videoPlayerCard.hidden = target !== 'video'
+			el.videoCoverPanel.hidden = target !== 'cover'
+			el.imageSection.hidden = target !== 'images'
+			el.detailCopyPanel.hidden = target !== 'copy'
+		}
+
 		const renderDetailView = (data, { recordId = null, shareText = '' } = {}) => {
 			state.parseResult = data
 			state.currentRecordId = recordId || null
@@ -423,35 +502,51 @@
 			const author = data.author || {}
 			const stats = data.statistics || {}
 
+			const platformIcon = getPlatformIcon(data.platform, data.platform_icon)
+			const platformName = data.platform_name || formatPlatformName(data.platform)
+			const idLabel = getPlatformIdLabel(data.platform, platformName)
+
+			const nickname = String(author.nickname || '').trim()
+			const authorId = String(author.author_id || '').trim()
+			const titleText = String(project.title || '').trim()
+			const rawDesc = String(project.desc || '').trim()
+			const descText = rawDesc && rawDesc !== titleText ? rawDesc : ''
+			state.projectTitle = titleText
+			state.projectDesc = descText
+
 			el.detailAvatar.src = author.avatar || ''
-			el.detailAuthorName.textContent = author.nickname || '未知用户'
-			el.detailAuthorId.textContent = `@${author.author_id || ''}`
-			el.detailTitle.textContent = project.title || ''
+			el.detailAuthorName.hidden = !nickname
+			el.detailAuthorNameText.textContent = nickname
+			el.detailAuthorId.hidden = !authorId
+			el.detailAuthorIdText.textContent = authorId ? `@${authorId}` : ''
+			el.detailAuthorId.title = `点击复制${idLabel}`
+
+			el.detailCopyTitleSection.hidden = !titleText
+			el.detailTitle.textContent = titleText
+			el.detailCopyDescSection.hidden = !descText
+			el.detailDesc.textContent = descText
+			el.detailCopyEmpty.hidden = Boolean(titleText || descText)
 
 			el.statDigg.textContent = formatCount(stats.digg_count)
 			el.statComment.textContent = formatCount(stats.comment_count)
 			el.statShare.textContent = formatCount(stats.share_count)
 			el.statCollect.textContent = formatCount(stats.collect_count)
 
-			const platformIcon = getPlatformIcon(data.platform, data.platform_icon)
-			const platformName = data.platform_name || formatPlatformName(data.platform)
+			if (data.platform) {
+				el.detailPlatformSource.hidden = false
+				el.detailPlatformIcon.src = platformIcon
+				el.detailPlatformIcon.alt = platformName
+			} else {
+				el.detailPlatformSource.hidden = true
+			}
 
 			if (project.type === 'video') {
 				state.imageList = []
-				el.videoSection.hidden = false
-				el.imageSection.hidden = true
-
-				if (data.platform) {
-					el.videoPlatformSource.hidden = false
-					el.videoPlatformIcon.src = platformIcon
-					el.videoPlatformIcon.alt = platformName
-				} else {
-					el.videoPlatformSource.hidden = true
-				}
-
-				el.btnSaveCover.hidden = !project.cover
-				el.btnSaveCover.disabled = false
-				el.btnSaveCoverText.textContent = '保存封面'
+				const hasCover = Boolean(project.cover)
+				el.tabVideo.hidden = false
+				el.tabCover.hidden = !hasCover
+				el.tabImages.hidden = true
+				el.detailCoverImg.src = hasCover ? project.cover : ''
 
 				const rawUrl = project.url_list?.[0] || ''
 				const useProxy =
@@ -464,24 +559,20 @@
 						? `${WORKER_BASE}/api/proxyFile?url=${encodeURIComponent(rawUrl)}&mediaType=video`
 						: rawUrl
 					: ''
+				el.btnSaveCover.disabled = false
+				el.btnSaveCoverText.textContent = '点此保存封面'
+				switchDetailTab('video')
 				setDownloadButtonUI({ downloading: false, text: '下载视频' })
 			} else {
-				el.videoSection.hidden = true
-				el.imageSection.hidden = false
+				el.tabVideo.hidden = true
+				el.tabCover.hidden = true
+				el.tabImages.hidden = false
 				el.videoPlayer.removeAttribute('src')
 				el.videoPlayer.load()
 
 				const urls = Array.isArray(project.url_list) ? project.url_list : []
 				state.imageList = urls.map((url, idx) => ({ id: idx + 1, url, selected: true }))
-				el.imageCount.textContent = String(state.imageList.length)
-
-				if (data.platform) {
-					el.imagePlatformSource.hidden = false
-					el.imagePlatformIcon.src = platformIcon
-					el.imagePlatformIcon.alt = platformName
-				} else {
-					el.imagePlatformSource.hidden = true
-				}
+				el.tabImagesLabel.textContent = `图片 (${state.imageList.length})`
 
 				const frag = document.createDocumentFragment()
 				state.imageList.forEach((item) => {
@@ -512,6 +603,7 @@
 					frag.appendChild(card)
 				})
 				el.imageGrid.replaceChildren(frag)
+				switchDetailTab('images')
 				setDownloadButtonUI({
 					downloading: false,
 					text: `下载图片 (${state.imageList.length})`
@@ -625,7 +717,7 @@
 			} finally {
 				state.coverDownloading = false
 				el.btnSaveCover.disabled = false
-				el.btnSaveCoverText.textContent = '保存封面'
+				el.btnSaveCoverText.textContent = '点此保存封面'
 			}
 		}
 
@@ -996,22 +1088,8 @@
 			titleRow.append(titleLabel, titleCol)
 			body.appendChild(titleRow)
 
-			const platformIdLabels = {
-				douyin: '抖音号',
-				xiaohongshu: '小红书号',
-				kuaishou: '快手号',
-				bilibili: 'B站UID',
-				toutiao: '头条号'
-			}
 			const resolvedPlatformName = item.platform_name || formatPlatformName(item.platform)
-			const platformKey = String(item.platform || '')
-				.trim()
-				.toLowerCase()
-			const idLabel =
-				platformIdLabels[platformKey] ||
-				(resolvedPlatformName && resolvedPlatformName !== '其他'
-					? `${resolvedPlatformName}号`
-					: '作者ID')
+			const idLabel = getPlatformIdLabel(item.platform, resolvedPlatformName)
 
 			const authorName = String(item.author_name || '').trim()
 			const authorId = String(item.author_id || '').trim()
@@ -1246,19 +1324,27 @@
 			previewImage(state.parseResult?.author?.avatar)
 		)
 		el.detailAuthorName.addEventListener('click', () =>
-			copyText(state.parseResult?.author?.nickname, '用户名')
+			copyWithToast(state.parseResult?.author?.nickname, '已复制作者昵称')
 		)
-		el.detailAuthorId.addEventListener('click', () =>
-			copyText(state.parseResult?.author?.author_id, '用户ID')
-		)
-		el.detailTitleBtn.addEventListener('click', () =>
-			copyText(state.parseResult?.project?.title, '内容')
-		)
-		el.btnCopyAuthor.addEventListener('click', async () => {
-			if (!state.parseResult) return
-			const text = `${state.parseResult.project?.title || ''}\n\n作者：${state.parseResult.author?.nickname || ''} (${state.parseResult.author?.author_id || ''})`
-			showToast((await copyToClipboard(text)) ? '已复制作品信息' : '复制失败')
+		el.detailAuthorId.addEventListener('click', () => {
+			const res = state.parseResult || {}
+			const pName = res.platform_name || formatPlatformName(res.platform)
+			copyWithToast(res.author?.author_id, `已复制${getPlatformIdLabel(res.platform, pName)}`)
 		})
+		el.detailTitleBtn.addEventListener('click', () =>
+			copyWithToast(state.projectTitle, '已复制标题')
+		)
+		el.detailDescBtn.addEventListener('click', () =>
+			copyWithToast(state.projectDesc, '已复制内容')
+		)
+		el.tabVideo.addEventListener('click', () => switchDetailTab('video'))
+		el.tabCover.addEventListener('click', () => switchDetailTab('cover'))
+		el.tabImages.addEventListener('click', () => switchDetailTab('images'))
+		el.tabCopy.addEventListener('click', () => switchDetailTab('copy'))
+		el.detailCoverBtn.addEventListener('click', () =>
+			previewImage(state.parseResult?.project?.cover)
+		)
+		el.btnSaveCover.addEventListener('click', downloadCover)
 
 		document.querySelectorAll('[data-stat-key]').forEach((btn) => {
 			btn.addEventListener('click', () => {
@@ -1274,7 +1360,6 @@
 			})
 		})
 
-		el.btnSaveCover.addEventListener('click', downloadCover)
 		el.btnSelectAll.addEventListener('click', () => {
 			const nextVal = !state.imageList.every((item) => item.selected)
 			state.imageList.forEach((item) => {
