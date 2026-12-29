@@ -132,7 +132,8 @@
 			btnSaveCoverText: $('btn-save-cover-text'),
 			videoPlayer: $('detail-video-player'),
 			imageSection: $('detail-image-section'),
-			imageSelectedSummary: $('detail-image-selected-summary'),
+			imageSelectedCount: $('detail-image-selected-count'),
+			imageTotalLabel: $('detail-image-total-label'),
 			btnSelectAll: $('btn-select-all'),
 			btnSelectAllIcon: $('btn-select-all-icon'),
 			btnSelectAllText: $('btn-select-all-text'),
@@ -435,9 +436,14 @@
 			const selectedCount = getSelectedCount()
 			const totalCount = state.imageList.length
 			const allSelected = totalCount > 0 && selectedCount === totalCount
-			if (el.imageSelectedSummary) {
-				el.imageSelectedSummary.textContent = `已选 ${selectedCount} / ${totalCount} 张`
+			if (el.imageSelectedCount) {
+				el.imageSelectedCount.textContent = String(selectedCount)
+				el.imageSelectedCount.classList.toggle('is-active', selectedCount > 0)
 			}
+			if (el.imageTotalLabel) {
+				el.imageTotalLabel.textContent = `/ ${totalCount} 张`
+			}
+			el.btnSelectAll.classList.toggle('is-selected', allSelected)
 			el.btnSelectAllText.textContent = allSelected ? '取消全选' : '全选'
 			if (el.btnSelectAllIcon) {
 				el.btnSelectAllIcon.setAttribute(

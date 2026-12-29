@@ -840,7 +840,7 @@ textarea:focus-visible {
 .detail-author-chip-name {
 	font-size: 13px;
 	font-weight: 600;
-	line-height: 1.2;
+	line-height: 1;
 	color: var(--on-surface);
 	min-width: 0;
 	white-space: nowrap;
@@ -1043,6 +1043,7 @@ textarea:focus-visible {
 	display: flex;
 	flex-direction: column;
 	gap: 12px;
+	padding-top: 3px;
 }
 
 .copy-section {
@@ -1093,8 +1094,8 @@ textarea:focus-visible {
 }
 
 .copy-block-icon {
-	width: 13px;
-	height: 13px;
+	width: 14px;
+	height: 14px;
 	margin-top: 5px;
 	flex-shrink: 0;
 	color: #8c9094;
@@ -1112,41 +1113,63 @@ textarea:focus-visible {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
+	height: 26px;
+	margin-top: -3px;
 	margin-bottom: 10px;
 }
 
 .stats-left {
 	display: flex;
 	align-items: center;
-	gap: 6px;
-}
-
-.stats-number {
-	font-size: 18px;
-	font-weight: 800;
-	line-height: 1;
-	color: var(--primary);
+	gap: 4px;
+	height: 26px;
 }
 
 .stats-label {
-	font-size: 13px;
+	font-size: 12px;
+	font-weight: 500;
 	line-height: 1;
-	color: var(--on-surface-variant);
+	color: #8c9094;
+}
+
+.stats-count {
+	font-size: 13px;
+	font-weight: 700;
+	line-height: 1;
+	color: #8c9094;
+	font-variant-numeric: tabular-nums;
+}
+
+.stats-count.is-active {
+	color: var(--primary);
 }
 
 .btn-select-all {
 	display: inline-flex;
 	align-items: center;
+	justify-content: center;
 	gap: 4px;
-	font-size: 13px;
+	height: 26px;
+	padding: 0 10px;
+	border-radius: 9999px;
+	background: rgba(112, 42, 225, 0.07);
+	font-size: 12px;
 	font-weight: 600;
 	line-height: 1;
 	color: var(--primary);
+	transition: background 0.15s, transform 0.15s;
 }
 
-.btn-select-all .lucide-md {
-	width: 16px;
-	height: 16px;
+.btn-select-all.is-selected {
+	background: rgba(112, 42, 225, 0.1);
+}
+
+.btn-select-all:hover {
+	background: rgba(112, 42, 225, 0.14);
+}
+
+.btn-select-all:active {
+	transform: scale(0.96);
 }
 
 .image-grid {
@@ -1421,7 +1444,7 @@ textarea:focus-visible {
 .author-chip-name {
 	font-size: 12px;
 	font-weight: 500;
-	line-height: 1.2;
+	line-height: 1;
 	color: #3c4043;
 	min-width: 0;
 	white-space: nowrap;
@@ -1432,7 +1455,7 @@ textarea:focus-visible {
 .author-chip-id {
 	font-size: 12px;
 	font-weight: 400;
-	line-height: 1.2;
+	line-height: 1;
 	color: var(--on-surface-variant);
 	min-width: 0;
 	white-space: nowrap;
@@ -1441,8 +1464,8 @@ textarea:focus-visible {
 }
 
 .author-chip-copy {
-	width: 11px;
-	height: 11px;
+	width: 12px;
+	height: 12px;
 	flex-shrink: 0;
 	color: #8c9094;
 	opacity: 0.78;
@@ -1452,6 +1475,7 @@ textarea:focus-visible {
 	display: inline-flex;
 	align-items: center;
 	gap: 4px;
+	height: 18px;
 	flex-shrink: 0;
 	color: #6b7280;
 	font-size: 12px;
@@ -1460,8 +1484,8 @@ textarea:focus-visible {
 }
 
 .media-type .lucide-sm {
-	width: 12px;
-	height: 12px;
+	width: 13px;
+	height: 13px;
 }
 
 .record-title-col {
@@ -1506,8 +1530,8 @@ textarea:focus-visible {
 }
 
 .record-title-copy {
-	width: 11px;
-	height: 11px;
+	width: 12px;
+	height: 12px;
 	margin-top: 4px;
 	flex-shrink: 0;
 	color: #8c9094;
@@ -1560,8 +1584,8 @@ textarea:focus-visible {
 }
 
 .btn-reparse-icon {
-	width: 12px;
-	height: 12px;
+	width: 13px;
+	height: 13px;
 	flex-shrink: 0;
 }
 
