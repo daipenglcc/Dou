@@ -98,6 +98,10 @@
 			btnParse: $('btn-parse'),
 			btnParseText: $('btn-parse-text'),
 			exampleList: $('example-list'),
+			btnMpQrcode: $('btn-mp-qrcode'),
+			btnMpQrcodeDownload: $('btn-mp-qrcode-download'),
+			btnMpCopyName: $('btn-mp-copy-name'),
+			mpQrcodeImg: $('mp-qrcode-img'),
 			// 详情页
 			detailAvatarBtn: $('detail-avatar-btn'),
 			detailAvatar: $('detail-avatar'),
@@ -1324,6 +1328,30 @@
 				el.shareInput.value = text
 				parseVideo()
 			})
+		}
+
+		const openMpQrcodePreview = () => {
+			const src = el.mpQrcodeImg?.currentSrc || el.mpQrcodeImg?.getAttribute('src')
+			if (src) previewImage(src)
+		}
+		if (el.btnMpQrcode) {
+			el.btnMpQrcode.addEventListener('click', openMpQrcodePreview)
+		}
+		if (el.btnMpQrcodeDownload) {
+			el.btnMpQrcodeDownload.addEventListener('click', (e) => {
+				if (/MicroMessenger/i.test(navigator.userAgent)) {
+					e.preventDefault()
+					openMpQrcodePreview()
+					showToast('微信内请长按二维码识别或保存', 2500)
+					return
+				}
+				showToast('正在下载二维码，可在微信扫一扫相册识别', 2500)
+			})
+		}
+		if (el.btnMpCopyName) {
+			el.btnMpCopyName.addEventListener('click', () =>
+				copyWithToast('天天下载', '已复制「天天下载」，去微信搜索打开')
+			)
 		}
 
 		el.detailAvatarBtn.addEventListener('click', () =>

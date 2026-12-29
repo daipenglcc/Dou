@@ -508,6 +508,177 @@ textarea:focus-visible {
 	color: var(--tertiary);
 }
 
+/* ── 微信小程序引导卡片（竖向居中精装卡片，与站点紫白设计语言同源） ── */
+.mp-promo-card {
+	position: relative;
+	overflow: hidden;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	text-align: center;
+	padding: 24px 20px 20px;
+	margin-bottom: 24px;
+	border-radius: 24px;
+	background: linear-gradient(
+		180deg,
+		rgba(255, 255, 255, 0.98) 0%,
+		rgba(248, 244, 255, 0.95) 100%
+	);
+	border: 1px solid rgba(112, 42, 225, 0.14);
+	box-shadow: 0 6px 24px rgba(112, 42, 225, 0.07);
+}
+
+.mp-promo-glow {
+	position: absolute;
+	top: -56px;
+	right: -40px;
+	width: 160px;
+	height: 160px;
+	border-radius: 50%;
+	background: radial-gradient(circle, rgba(112, 42, 225, 0.14) 0%, transparent 70%);
+	pointer-events: none;
+}
+
+.mp-promo-badge {
+	position: relative;
+	z-index: 1;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 24px;
+	padding: 0 12px;
+	margin-bottom: 10px;
+	border-radius: 9999px;
+	background: rgba(112, 42, 225, 0.09);
+	color: var(--primary);
+	font-size: 12px;
+	font-weight: 700;
+	letter-spacing: 0.2px;
+}
+
+.mp-promo-dot {
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: #07c160;
+	box-shadow: 0 0 0 3px rgba(7, 193, 96, 0.18);
+}
+
+.mp-promo-title {
+	position: relative;
+	z-index: 1;
+	font-size: 16px;
+	font-weight: 700;
+	color: var(--on-surface);
+	line-height: 1.4;
+	margin-bottom: 4px;
+}
+
+.mp-promo-desc {
+	position: relative;
+	z-index: 1;
+	font-size: 12px;
+	color: var(--on-surface-variant);
+	line-height: 1.5;
+	margin-bottom: 18px;
+}
+
+.mp-promo-qr-frame {
+	position: relative;
+	z-index: 1;
+	padding: 12px;
+	margin-bottom: 16px;
+	border-radius: 22px;
+	background: var(--white);
+	border: 1px solid rgba(112, 42, 225, 0.12);
+	box-shadow:
+		0 10px 28px rgba(112, 42, 225, 0.11),
+		0 2px 6px rgba(44, 47, 49, 0.04);
+	transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.mp-promo-qr-frame:hover {
+	transform: translateY(-2px);
+	box-shadow:
+		0 14px 32px rgba(112, 42, 225, 0.16),
+		0 4px 10px rgba(44, 47, 49, 0.05);
+}
+
+.mp-promo-qr-frame:active {
+	transform: scale(0.97);
+}
+
+.mp-promo-qr-img {
+	display: block;
+	width: 148px;
+	height: 148px;
+	border-radius: 14px;
+	object-fit: contain;
+}
+
+.mp-promo-actions {
+	position: relative;
+	z-index: 1;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-wrap: wrap;
+	gap: 10px;
+	margin-bottom: 10px;
+}
+
+.mp-promo-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 5px;
+	height: 34px;
+	padding: 0 16px;
+	border-radius: 9999px;
+	font-size: 13px;
+	font-weight: 600;
+	line-height: 1;
+	text-decoration: none;
+	transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.mp-promo-btn:active {
+	transform: scale(0.96);
+}
+
+.mp-promo-btn-primary {
+	background: rgba(112, 42, 225, 0.1);
+	color: var(--primary);
+}
+
+.mp-promo-btn-primary:hover {
+	background: rgba(112, 42, 225, 0.16);
+}
+
+.mp-promo-btn-secondary {
+	background: var(--white);
+	color: var(--on-surface);
+	border: 1px solid rgba(171, 173, 175, 0.28);
+}
+
+.mp-promo-btn .lucide {
+	width: 14px;
+	height: 14px;
+}
+
+.mp-promo-btn-secondary:hover {
+	border-color: rgba(112, 42, 225, 0.28);
+	color: var(--primary);
+}
+
+.mp-promo-hint {
+	position: relative;
+	z-index: 1;
+	font-size: 11px;
+	color: #8a8e94;
+	line-height: 1.5;
+}
+
 /* ── Bento Grid ── */
 .bento-grid {
 	display: grid;
@@ -1914,6 +2085,16 @@ dialog.native-lightbox::backdrop {
 	}
 	.section-title-text {
 		font-size: 18px;
+	}
+	.mp-promo-card {
+		padding: 20px 16px 18px;
+	}
+	.mp-promo-title {
+		font-size: 15px;
+	}
+	.mp-promo-qr-img {
+		width: 136px;
+		height: 136px;
 	}
 	.site-footer {
 		padding: 14px 16px 26px;
