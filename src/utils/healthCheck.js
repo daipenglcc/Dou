@@ -760,8 +760,9 @@ async function reportProxyFallbackDomain({
 	if (inWhitelist && (source === 'worker-proxy' || source === 'origin-proxy')) {
 		return { accepted: false, skipped: true, reason: 'already_in_direct_domains' }
 	}
-	// 已在白名单的域名若因 302 随机 PCDN 跳转或网络超时降级，跳过发邮件与待配置表，但保留日志与降级计数以便排查节点质量
-	if (inWhitelist && isNonConfigFallbackReason(reason)) {
+	// 已在白名单的域名仅在明确属于配置/策略问题（如微信后台漏配 url not in domain list、CORS/403）时才告警；
+	// 其余偶发错误（如视频链接过期 HTTP 404/5xx、302 随机 PCDN 跳转、网络超时）仅保留日志与降级计数，避免误报
+	if (inWhitelist && !needsConfigAlertForWhitelistedHost(reason)) {
 		console.log(
 			`[proxyFallback] 跳过非配置类降级告警: host=${resolvedHost} source=${safeSource} reason=${safeReason}`
 		)
