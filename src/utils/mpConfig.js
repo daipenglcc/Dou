@@ -50,7 +50,7 @@ const MP_CONFIG = {
 	],
 	// 首页分享配置
 	share: {
-		title: '快速解析视频，支持无水印下载',
+		title: '多平台视频/图集无水印保存，免费不用看广告',
 		imageUrl: 'https://daipeng2020.oss-cn-beijing.aliyuncs.com/douyin/share-v2.jpeg'
 	},
 	// 网络与并发控制参数
